@@ -1,0 +1,5 @@
+build/
+.venv/
+data/*
+!data/README.md
+output/render_*/

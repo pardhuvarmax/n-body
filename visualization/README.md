@@ -1,0 +1,10 @@
+# visualization/
+`render.py` – ParaView (`pvbatch`) script, tested with ParaView 6.2.1, offscreen, 3840×2160.
+
+    pvbatch visualization/render.py presentation [series.pvd] [outdir] [first:last:step]
+    pvbatch visualization/render.py scientific
+
+* `scientific`: fixed camera, axes, colour bar; baryons coloured by galaxy, faint halo.
+* `presentation`: orbiting camera, speed colouring, trails (`TemporalParticlesToPathlines`, from saved positions), time label.
+Encode: `ffmpeg -framerate 30 -i output/render_presentation/frame_%05d.png -c:v libx264 -crf 16 -pix_fmt yuv420p out.mp4`
+(VLC needs `vlc-plugin-ffmpeg` for H.264 on Arch).

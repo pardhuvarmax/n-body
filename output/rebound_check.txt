@@ -1,0 +1,10 @@
+N = 500, softening = 0.05
+Relative force error at t=0 (reference = REBOUND direct summation):
+  C++ direct (seq)  vs REBOUND direct          rms 1.299e-07  p99 1.606e-07  max 2.199e-06
+  C++ Barnes-Hut theta=0.5 vs REBOUND direct   rms 7.305e-03  p99 2.166e-02  max 2.621e-02
+  REBOUND tree theta=0.5  vs REBOUND direct    rms 6.207e-03  p99 1.671e-02  max 3.363e-02
+
+Positions at T=3.0: C++ leapfrog (dt=5e-4) vs REBOUND IAS15  (mean |r| = 7.69)
+  |dx|: rms 3.518e-06  median 1.277e-08  p99 2.252e-05  max 3.422e-05
+  |dv|: rms 2.277e-05  max 2.617e-04
+  energy (softened): E0=-0.18439404  C++ dE/E0=-2.12e-08  IAS15 dE/E0=1.51e-16
