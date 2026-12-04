@@ -165,12 +165,12 @@ $N$ & $\theta$ & direct (ms) & tree (ms) & speedup & rms rel.\ force error \\
 \end{figure}
 
 \section{Visualisation and results}
-Particle positions, velocities, masses, galaxy and component labels are written every $0.25$ time units as ASCII VTP files with a \texttt{.pvd} time index and rendered offscreen by ParaView's \texttt{pvbatch} at $3840\times2160$. Two views are produced from the same data: a \emph{scientific} view (fixed camera, axes, colour bar, particles coloured by galaxy of origin, halo faint) and a \emph{presentation} view (orbiting camera, speed colouring, faint halo and trails built with ParaView's \texttt{TemporalParticlesToPathlines} filter from the last nine saved positions of every third disk particle). The presentation view changes only the camera and colour mapping, never the data. Figure~\ref{fig:snap} shows snapshots of the scientific view: the two inclined disks approach, pass at pericentre near $t\approx25$ (the central masses reach a separation of about $2.6$ in the lower-resolution baseline run), and by $t=37.5$ extended tidal streams and bound clumps have formed from the prograde disk--disk interaction.
+Particle positions, velocities, masses, galaxy and component labels are written every $0.25$ time units as ASCII VTP files with a \texttt{.pvd} time index and rendered offscreen by ParaView's \texttt{pvbatch} at $3840\times2160$. Two views are produced from the same data: a \emph{scientific} view (fixed camera, axes, colour bar, particles coloured by galaxy of origin, halo faint) and a \emph{presentation} view (orbiting camera, speed colouring, faint halo and trails built with ParaView's \texttt{TemporalParticlesToPathlines} filter from the last nine saved positions of every third disk particle). The presentation view changes only the camera and colour mapping, never the data. Figure~\ref{fig:snap} shows snapshots of both views: the two inclined disks approach, pass at pericentre near $t\approx25$ (the central masses reach a separation of about $2.6$ in the lower-resolution baseline run), and by $t=37.5$ extended tidal streams and bound clumps have formed from the prograde disk--disk interaction.
 
 \begin{figure}[!ht]
 \centering
-\includegraphics[width=0.7\textwidth]{figures/snapshots.png}
-\caption{Scientific-view snapshots of the $N=20\,000$ run (blue: galaxy~1, red: galaxy~2; halo particles faint). Rendered at $3840\times2160$ and downsampled here.}\label{fig:snap}
+\includegraphics[width=\textwidth]{figures/snapshots.png}
+\caption{Snapshots of the $N=20\,000$ run at $t=20,\,37.5,\,60$. Top: scientific view (blue: galaxy~1, red: galaxy~2, halo faint). Bottom: presentation view (speed-coloured disk particles with trails and a faint halo; the camera orbits, so the viewing angle differs). Rendered at $3840\times2160$, downsampled here.}\label{fig:snap}
 \end{figure}
 
 \section{Limitations and conclusions}

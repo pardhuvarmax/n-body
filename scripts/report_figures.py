@@ -52,12 +52,18 @@ for name, lab, c in (("merger_n4000", "direct, $N$=4000", "C0"), ("merger_n20000
 ax[0].set(xlabel="$t$", ylabel="$(E-E_0)/|E_0|$", title="(a) energy drift"); ax[1].set(xlabel="$t$", ylabel="$|\\mathbf{P}|$", title="(b) total momentum"); ax[0].legend(fontsize=7)
 fg.tight_layout(); fg.savefig(fig / "conservation.pdf"); plt.close(fg)
 
-# 5 snapshots (ParaView scientific render, downsampled)
-fr = [(0, "t = 0"), (80, "t = 20"), (150, "t = 37.5"), (240, "t = 60")]
-fg, ax = plt.subplots(2, 2, figsize=(7.2, 4.1))
-for a, (i, lab) in zip(ax.ravel(), fr):
-    im = plt.imread(root / f"output/render_scientific/frame_{i:05d}.png")[::3, ::3]; a.imshow(im); a.set_title(lab, fontsize=8); a.axis("off")
-fg.tight_layout(pad=.3); fg.savefig(fig / "snapshots.png", dpi=170); plt.close(fg)
+# 5 snapshots: scientific view (top) and presentation view with trails (bottom), same times
+def prep(im, k=3):  # crop to the central region and max-pool (keeps sparse bright points visible)
+    h, w = im.shape[:2]; im = im[int(.12*h):int(.88*h), int(.10*w):int(.90*w), :3]
+    h, w = (im.shape[0] // k) * k, (im.shape[1] // k) * k
+    return np.clip(im[:h, :w].reshape(h // k, k, w // k, k, 3).max(axis=(1, 3)) * 1.0, 0, 1)
+fr = [(80, "t = 20"), (150, "t = 37.5"), (240, "t = 60")]
+fg, ax = plt.subplots(2, 3, figsize=(7.2, 2.6))
+for r, (mode, lab) in enumerate((("scientific", "scientific view"), ("presentation", "presentation view"))):
+    for c, (i, tl) in enumerate(fr):
+        im = prep(plt.imread(root / f"output/render_{mode}/frame_{i:05d}.png")); a = ax[r, c]; a.imshow(im); a.axis("off")
+        a.set_title(f"{tl}  ({lab})", fontsize=6.5, pad=2)
+fg.tight_layout(pad=.2, h_pad=.3, w_pad=.2); fg.savefig(fig / "snapshots.png", dpi=220); plt.close(fg)
 
 # LaTeX tables
 rows = []
