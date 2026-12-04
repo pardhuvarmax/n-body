@@ -3,3 +3,8 @@ build/
 data/*
 !data/README.md
 output/render_*/
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.out
