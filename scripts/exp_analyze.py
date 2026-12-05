@@ -162,14 +162,14 @@ if "sweep" in what:
                 if aa == nm and n == 8000: a.plot(v["t"], v["sep"], lw=1 if s == 12345 else .5, alpha=1 if s == 12345 else .35, color=f"C{k}", label=lb if s == 12345 else None)
         a.set_title(tt, fontsize=7.5); a.set(xlabel="$t$"); a.legend(fontsize=6); a.set_yscale("log")
     ax[0].set_ylabel("bulge separation"); fg.tight_layout(); fg.savefig(F / "sweep_sep.pdf"); plt.close(fg)
-    fg, ax = plt.subplots(2, 5, figsize=(7.2, 3.1))
+    fg, ax = plt.subplots(2, 5, figsize=(7.2, 4.0))
     for a, nm in zip(ax.ravel(), names):
         v = runs.get((nm, 12345, 8000))
         if v is None: continue
         P, gal, comp = v["P"], v["gal"], v["comp"]; b = comp != 2
-        for g, c in ((0, "#1f77b4"), (1, "#d62728")): s = b & (gal == g); a.plot(P[s, 0], P[s, 1], ".", ms=.5, color=c, alpha=.6)
+        for g, c in ((0, "#1f77b4"), (1, "#d62728")): s = b & (gal == g); a.plot(P[s, 0], P[s, 1], ".", ms=1.1, color=c, alpha=.7)
         a.set_xlim(-25, 25); a.set_ylim(-25, 25); a.set_aspect("equal"); a.set_xticks([]); a.set_yticks([]); a.set_title(nm.replace("_", " "), fontsize=6.5, pad=2); a.grid(False)
-    fg.tight_layout(pad=.3); fg.savefig(F / "sweep_final.png", dpi=250); plt.close(fg)
+    fg.tight_layout(pad=.3); fg.savefig(F / "sweep_final.png", dpi=300); plt.close(fg)
 
 if "resolution" in what:
     byn = {}

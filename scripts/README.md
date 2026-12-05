@@ -13,3 +13,5 @@ Run from the repo root after building (`cmake -S . -B build -DCMAKE_CXX_COMPILER
 * `exp_perf2.sh` – parallel tree build vs threads, scaling to 4·10⁶ particles, kernel layout/precision + FMA/triad peaks (idle machine).
 * `exp_block.sh` – individual (block) timesteps vs fixed global step.
 * `exp_perf3.sh` – Barnes–Hut suite re-run with the tree-order walk (before-results kept in `output/exp/prewalk/`).
+* `viz_figures.py` – matplotlib visualisation figures (merger-sweep final states, resolution study) for the paper.
+* `render_paper_grid.sh` – the 12 ParaView frames (6 times x 2 views) for the paper's snapshot grid; `viz_figures.py` assembles them.
