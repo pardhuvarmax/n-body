@@ -90,7 +90,7 @@ Playing the H.264 MP4s in VLC on Arch needs `vlc-plugin-ffmpeg`. Interactive: `p
 Files: `src/` (solver, `bh.cpp`, ICs, VTP writer); `include/nbody.hpp`; `configs/`; `scripts/` (validate, analyze, rebound_check, structure);
 `visualization/render.py`; `data/` (generated); `output/` (CSV, PNG, videos).
 
-## Extended study (paper: `docs/report/nbody.pdf`, 19 pages)
+## Extended study (paper: `docs/paper/nbody.pdf`, 19 pages)
 Title: *Accuracy, Parallel Scaling and Physical Validation of Direct and Barnes–Hut N-Body Solvers*. All numbers below are
 measured (`output/exp/`); power profile `performance` unless stated (`output/exp/quiet/` holds the same suite under `quiet`).
 
@@ -112,7 +112,7 @@ measured (`output/exp/`); power profile `performance` unless stated (`output/exp
 * **Chaos**: the same seed gave different merger outcomes (separation 4.5 vs 0.09 at T = 100) from two builds of the code that
   differ only in rounding: results are bit-reproducible per binary, not across builds.
 * **Reproduce**: `scripts/exp_perf.sh`, `exp_perf2.sh` (idle machine), `exp_rebound.sh`, `exp_block.sh`, `exp_physics.sh [mode] [seeds]`,
-  `exp_analyze.py`, `exp_figures.py`, then `latexmk -pdf docs/report/nbody.tex`.
+  `exp_analyze.py`, `exp_figures.py`, then `latexmk -pdf docs/paper/nbody.tex`.
 * **Remaining caveats**: author, affiliation, ORCID and CRediT are filled in; the Zenodo DOI is a placeholder until a release is made; no GPU (no verified driver, and system
   settings are not changed by this project); the galaxy (disk+halo) model is still not an exact equilibrium (only single-component
   spheres have exact DFs here); the resolution study is one realisation per N. References were verified against ADS/Crossref/publisher

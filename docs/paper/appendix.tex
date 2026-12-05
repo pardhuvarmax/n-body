@@ -104,6 +104,6 @@ scripts/exp_physics.sh all          # drift, relaxation, dyn. friction, sweep
 build/nbody run --config configs/halo_n20000.cfg           # production merger
 pvbatch visualization/render.py presentation \
   data/merger_n20000/series.pvd output/render_presentation
-cd docs/report && latexmk -pdf nbody.tex
+cd docs/paper && latexmk -pdf nbody.tex
 \end{verbatim}
 The random seed is part of every configuration. Timings depend on the machine and its power profile; physical results do not (up to floating-point reordering for multi-threaded reductions in diagnostics).

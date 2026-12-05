@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Analysis of the physics experiments (energy drift vs theta, two-body relaxation vs N, dynamical friction vs Chandrasekhar,
-merger parameter sweep). Reads data/exp/*, writes output/exp/*.csv|txt and docs/report/figures/*.pdf."""
+merger parameter sweep). Reads data/exp/*, writes output/exp/*.csv|txt and docs/paper/figures/*.pdf."""
 import csv, glob, math, pathlib, sys, numpy as np
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-root = pathlib.Path(__file__).resolve().parent.parent; D = root / "data/exp"; O = root / "output/exp"; F = root / "docs/report/figures"
+root = pathlib.Path(__file__).resolve().parent.parent; D = root / "data/exp"; O = root / "output/exp"; F = root / "docs/paper/figures"
 O.mkdir(parents=True, exist_ok=True); F.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.grid": True, "grid.alpha": .25, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False})
 what = sys.argv[1:] or ["drift", "relax", "df", "sweep", "resolution"]
@@ -151,7 +151,7 @@ if "sweep" in what:
     for r in rows[1:]:
         c = r.split(","); nm = c[0]
         tex.append(f"{lab[nm]} & {pm(float(c[2]), float(c[3]), '.1f')} & {pm(float(c[4]), float(c[5]), '.1f')} & {c[6]}/{c[1]} & {pm(100 * float(c[7]), 100 * float(c[8]), '.1f')}\\% & {pm(float(c[9]), float(c[10]), '.1f')} & {pm(float(c[11]), float(c[12]), '.1f')} ")
-    (root / "docs/report/tab_sweep.tex").write_text(" \\\\\n".join(tex) + "\n")
+    (root / "docs/paper/tab_sweep.tex").write_text(" \\\\\n".join(tex) + "\n")
     groups = (("(a) spin ($q$=1, $r_p$=4)", [("spin_pp", "pro-pro"), ("spin_pr", "pro-retro"), ("spin_rr", "retro-retro"), ("spin_pperp", "pro-polar")]),
               ("(b) mass ratio ($r_p$=4)", [("spin_pp", "$q$=1"), ("q_0.5", "0.5"), ("q_0.25", "0.25"), ("q_0.1", "0.1")]),
               ("(c) pericentre ($q$=0.5)", [("rp_2", "$r_p$=2"), ("q_0.5", "4"), ("rp_8", "8"), ("rp_12", "12")]))
@@ -175,7 +175,7 @@ if "resolution" in what:
     rs = sorted([(n, v) for (a, s, n), v in runs.items() if a == "spin_pp" and s == 12345], key=lambda x: x[0])
     rows = ["n,r_peri,sep_end,unbound_frac,r90_gal1,r90_gal2"] + [f"{n},{v['r_peri']:.2f},{v['sep_end']:.2f},{v['unb']:.4f},{v['r90_1']:.2f},{v['r90_2']:.2f}" for n, v in rs]
     (O / "resolution.csv").write_text("\n".join(rows) + "\n"); print("\n".join(rows))
-    (root / "docs/report/tab_resolution.tex").write_text(" \\\\\n".join(f"{n} & {v['r_peri']:.1f} & {v['sep_end']:.1f} & {100 * v['unb']:.1f}\\% & {v['r90_1']:.1f} & {v['r90_2']:.1f} " for n, v in rs) + "\n")
+    (root / "docs/paper/tab_resolution.tex").write_text(" \\\\\n".join(f"{n} & {v['r_peri']:.1f} & {v['sep_end']:.1f} & {100 * v['unb']:.1f}\\% & {v['r90_1']:.1f} & {v['r90_2']:.1f} " for n, v in rs) + "\n")
     fg, ax = plt.subplots(1, 3, figsize=(7.2, 2.3)); ns_ = [n for n, _ in rs]
     ax[0].semilogx(ns_, [100 * v["unb"] for _, v in rs], "o-", ms=3); ax[0].set(xlabel="$N$", ylabel="unbound baryons (%)", title="(a) unbound fraction")
     ax[1].semilogx(ns_, [v["r90_1"] for _, v in rs], "o-", ms=3, label="galaxy 1"); ax[1].semilogx(ns_, [v["r90_2"] for _, v in rs], "s-", ms=3, label="galaxy 2"); ax[1].set(xlabel="$N$", ylabel="$r_{90}$", title="(b) disk extent"); ax[1].legend(fontsize=6)

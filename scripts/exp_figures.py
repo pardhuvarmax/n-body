@@ -3,7 +3,7 @@
 import csv, pathlib, numpy as np
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-root = pathlib.Path(__file__).resolve().parent.parent; out = root / "output"; O = out / "exp"; fig = root / "docs/report/figures"; rep = root / "docs/report"
+root = pathlib.Path(__file__).resolve().parent.parent; out = root / "output"; O = out / "exp"; fig = root / "docs/paper/figures"; rep = root / "docs/paper"
 plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.grid": True, "grid.alpha": .25, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False})
 rd = lambda p: list(csv.DictReader(open(p)))
 f = lambda rows, k: np.array([float(r[k]) if r[k] != "" else np.nan for r in rows])

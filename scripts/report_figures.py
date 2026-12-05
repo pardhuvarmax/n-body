@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Validation, conservation and snapshot figures + Kepler table for docs/report. (Performance figures/tables: scripts/exp_figures.py; physics: scripts/exp_analyze.py.)"""
+"""Validation, conservation and snapshot figures + Kepler table for docs/paper. (Performance figures/tables: scripts/exp_figures.py; physics: scripts/exp_analyze.py.)"""
 import csv, pathlib, numpy as np
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-root = pathlib.Path(__file__).resolve().parent.parent; out = root / "output"; fig = root / "docs/report/figures"; fig.mkdir(parents=True, exist_ok=True)
+root = pathlib.Path(__file__).resolve().parent.parent; out = root / "output"; fig = root / "docs/paper/figures"; fig.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.grid": True, "grid.alpha": .25, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False})
 rd = lambda p: list(csv.DictReader(open(p)))
 f = lambda rows, k: np.array([float(r[k]) for r in rows])
@@ -42,5 +42,5 @@ fg.tight_layout(pad=.2, h_pad=.3, w_pad=.2); fg.savefig(fig / "snapshots.png", d
 
 # LaTeX tables
 rows = [f"{int(float(r['steps_per_orbit']))} & {float(r['max_dE_rel']):.2e} & {float(r['pos_err_after_n_orbits']):.2e} & {float(r['max_dL_rel']):.1e} " for r in k]
-(root / "docs/report/tab_kepler.tex").write_text(" \\\\\n".join(rows) + "\n")
+(root / "docs/paper/tab_kepler.tex").write_text(" \\\\\n".join(rows) + "\n")
 print("ok")
