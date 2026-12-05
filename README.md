@@ -117,8 +117,8 @@ All numbers are measured (`output/exp/`); power profile `performance` unless sta
   equilibrium; no GPU tree code and the GPU is a different machine; no MPI; references were checked against ADS/Crossref/publisher pages.
 
 ## License and citation
-MIT (see `LICENSE`) for the code, data and manuscript. Cite with `CITATION.cff` (GitHub's "Cite this repository"); each GitHub release is archived on Zenodo: [10.5281/zenodo.24866500](https://doi.org/10.5281/zenodo.24866500) (all versions; v1.0.0 is [10.5281/zenodo.24866501](https://doi.org/10.5281/zenodo.24866501)).
+MIT (see `LICENSE`) for the code, data and manuscript. Cite with `CITATION.cff` (GitHub's "Cite this repository"); each GitHub release is archived on Zenodo: [10.5281/zenodo.24866500](https://doi.org/10.5281/zenodo.24866500) (all versions).
 
-**Cite as** (version v1.0.0):
+**Cite as** (all versions; Zenodo also gives a DOI for each release):
 
-> Konduru, P. S. R. V. (2026). *n-body: direct and Barnes-Hut N-body solvers, with a study of accuracy and parallel scaling* (Version v1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24866501
+> Konduru, P. S. R. V. (2026). *n-body: direct and Barnes-Hut N-body solvers, with a study of accuracy and parallel scaling* [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24866500

@@ -3,6 +3,28 @@
 import pathlib, numpy as np
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+from matplotlib.ticker import NullFormatter, LogLocator, FuncFormatter
+def _fmt(v, _=None):
+    if v >= 1e6: return f"{v / 1e6:g}M"
+    if v >= 1e3: return f"{v / 1e3:g}k"
+    if v >= 0.01: return f"{v:g}"
+    return f"{v:.0e}".replace("e-0", "e-")
+def tidy(fg):
+    """Log axes: no crowded minor-tick labels; on axes spanning < 2.2 decades label 1-2-5 ticks compactly."""
+    for a in fg.axes:
+        for axis, sc, lim in ((a.xaxis, a.get_xscale(), a.get_xlim()), (a.yaxis, a.get_yscale(), a.get_ylim())):
+            if sc != "log": continue
+            axis.set_minor_formatter(NullFormatter())
+            if np.log10(lim[1] / lim[0]) < 2.2:
+                axis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5))); axis.set_major_formatter(FuncFormatter(_fmt))
+rd = lambda p: list(csv.DictReader(open(p)))
+f = lambda rows, k: np.array([float(r[k]) if r[k] != "" else np.nan for r in rows])
+C = plt.get_cmap("viridis")
+def eb(a, rows, x, ymed, ylo, yhi, **kw):
+    y = f(rows, ymed); a.errorbar(f(rows, x), y, yerr=[y - f(rows, ylo), f(rows, yhi) - y], capsize=1.5, **kw)
+
+
 root = pathlib.Path(__file__).resolve().parent.parent; out = root / "docs/paper/figures"
 out.mkdir(exist_ok=True)
 # NOTE: the large ParaView screenshots in the paper come from visualization/render_paper.py (see its header); this script makes the matplotlib figures only.
@@ -15,7 +37,7 @@ for a, nm, tt in zip(ax.ravel(), names, titles):
     d = np.genfromtxt(root / f"data/exp/sweep_{nm}/final.csv", delimiter=",", names=True); b = d["comp"] != 2
     for g, c in ((0, "#1f77b4"), (1, "#d62728")): s = b & (d["gal"] == g); a.plot(d["x"][s], d["y"][s], ".", ms=1.1, color=c, alpha=.7)
     a.set_xlim(-25, 25); a.set_ylim(-25, 25); a.set_aspect("equal"); a.set_xticks([]); a.set_yticks([]); a.set_title(tt, fontsize=7, pad=2)
-fg.tight_layout(pad=.3); fg.savefig(out / "sweep_final.png", dpi=300); plt.close(fg); print("sweep_final.png written")
+fg.tight_layout(pad=.3); tidy(fg); fg.savefig(out / "sweep_final.png", dpi=300); plt.close(fg); print("sweep_final.png written")
 
 # resolution figure from output/exp/resolution.csv (means/s.d.) and the track files (separation vs time); no potential needed
 import csv, re
@@ -31,7 +53,7 @@ for k, n in enumerate(ns):
         tr = np.genfromtxt(d / "track.csv", delimiter=",", names=True); sep = np.sqrt((tr["x0"] - tr["x1"]) ** 2 + (tr["y0"] - tr["y1"]) ** 2 + (tr["z0"] - tr["z1"]) ** 2)
         ax[2].plot(tr["time"], sep, lw=1 if j == 0 else .5, alpha=1 if j == 0 else .4, color=f"C{k}", label=f"$N$={n}" if j == 0 else None)
 ax[2].set(xlabel="$t$", ylabel="bulge separation", yscale="log", title="(c) separation"); ax[2].legend(fontsize=5.5)
-fg.tight_layout(); fg.savefig(out / "resolution.pdf"); plt.close(fg); print("resolution.pdf written")
+fg.tight_layout(); tidy(fg); fg.savefig(out / "resolution.pdf"); plt.close(fg); print("resolution.pdf written")
 
 # full-page grid of ParaView snapshots (scripts/render_paper_grid.sh): rows = times, columns = scientific | presentation view
 rows = [(90, 22.5), (110, 27.5), (130, 32.5), (150, 37.5), (180, 45.0), (240, 60.0)]
@@ -46,7 +68,7 @@ if all((root / f"data/exp/paperviz/grid_{m}_{i}.png").exists() for i, _ in rows 
             for sp in a.spines.values(): sp.set_visible(False)
             a.text(0.015, 0.93, f"$t={tm:g}$", transform=a.transAxes, color="#dddde8", fontsize=8, va="top")
             if r == 0: a.set_title("scientific view" if c == 0 else "presentation view (speed, trails)", fontsize=8.5, pad=3)
-    fg.subplots_adjust(left=0.005, right=0.995, top=0.972, bottom=0.005, wspace=0.015, hspace=0.015); fg.savefig(out / "paraview_grid.png", dpi=200); plt.close(fg); print("paraview_grid.png written")
+    fg.subplots_adjust(left=0.005, right=0.995, top=0.972, bottom=0.005, wspace=0.015, hspace=0.015); tidy(fg); fg.savefig(out / "paraview_grid.png", dpi=200); plt.close(fg); print("paraview_grid.png written")
     # frames only (no captions, no labels): 6 rows (times) x 2 columns (scientific | presentation), thin black gaps
     import subprocess
     fs = [str(root / f"data/exp/paperviz/grid_{m}_{i}.png") for i, _ in rows for m in ("scientific", "presentation")]

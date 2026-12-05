@@ -6,4 +6,4 @@ n,seeds,diffusion_rate,stderr
 8000,4,4.66808e-05,4.57e-06
 16000,3,2.25719e-05,1.71e-06
 32000,2,1.38934e-05,3.44e-06
-# power-law exponent -0.929; weighted fits: c/N chi2=8.2 (c=3.4416e-01); c*ln(0.11N)/N chi2=24.7 (c=6.0377e-02); 5 dof
+# power-law exponent -0.929; weighted fits: c/N chi2=8.2 (c=3.4416e-01); c*ln(0.11N)/N chi2=24.7 (c=6.0377e-02); 6 dof

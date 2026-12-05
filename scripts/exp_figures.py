@@ -5,6 +5,21 @@ import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 root = pathlib.Path(__file__).resolve().parent.parent; out = root / "output"; O = out / "exp"; fig = root / "docs/paper/figures"; rep = root / "docs/paper"
 plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.grid": True, "grid.alpha": .25, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False})
+
+from matplotlib.ticker import NullFormatter, LogLocator, FuncFormatter
+def _fmt(v, _=None):
+    if v >= 1e6: return f"{v / 1e6:g}M"
+    if v >= 1e3: return f"{v / 1e3:g}k"
+    if v >= 0.01: return f"{v:g}"
+    return f"{v:.0e}".replace("e-0", "e-")
+def tidy(fg):
+    """Log axes: no crowded minor-tick labels; on axes spanning < 2.2 decades label 1-2-5 ticks compactly."""
+    for a in fg.axes:
+        for axis, sc, lim in ((a.xaxis, a.get_xscale(), a.get_xlim()), (a.yaxis, a.get_yscale(), a.get_ylim())):
+            if sc != "log": continue
+            axis.set_minor_formatter(NullFormatter())
+            if np.log10(lim[1] / lim[0]) < 2.2:
+                axis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5))); axis.set_major_formatter(FuncFormatter(_fmt))
 rd = lambda p: list(csv.DictReader(open(p)))
 f = lambda rows, k: np.array([float(r[k]) if r[k] != "" else np.nan for r in rows])
 C = plt.get_cmap("viridis")
@@ -20,8 +35,8 @@ ax[0].plot([1, 24], [1, 24], "k:", lw=.8, label="ideal"); ax[0].set(xlabel="thre
 ax[1].set(xlabel="threads", ylabel="efficiency", title="(b) parallel efficiency", ylim=(0, 1.05))
 s = [r for r in b if r["impl"] == "seq"]; o24 = [r for r in b if r["impl"] == "omp" and r["threads"] == "24"]
 eb(ax[2], s, "n", "ms_per_step_median", "ms_per_step_min", "ms_per_step_max", fmt="o-", ms=3, lw=.9, color="k", label="serial"); eb(ax[2], o24, "n", "ms_per_step_median", "ms_per_step_min", "ms_per_step_max", fmt="s-", ms=3, lw=.9, color="C3", label="OpenMP, 24 thr")
-nn = np.array([500, 16000.]); ax[2].plot(nn, .3 * (nn / 500) ** 2, ":", color="gray", label="$\\propto N^2$"); ax[2].set(xscale="log", yscale="log", xlabel="$N$", ylabel="ms / step", title="(c) time per step (median, min--max)"); ax[2].legend(fontsize=6)
-fg.tight_layout(); fg.savefig(fig / "benchmark.pdf"); plt.close(fg)
+nn = np.array([500, 16000.]); ax[2].plot(nn, .3 * (nn / 500) ** 2, ":", color="gray", label="$\\propto N^2$"); ax[2].set(xscale="log", yscale="log", xlabel="$N$", ylabel="ms / step", title="(c) time per step"); ax[2].legend(fontsize=6)
+fg.tight_layout(); tidy(fg); fg.savefig(fig / "benchmark.pdf"); plt.close(fg)
 rows = []
 for n in ns:
     sq = next(r for r in b if int(r["n"]) == n and r["impl"] == "seq"); om = next(r for r in b if int(r["n"]) == n and r["impl"] == "omp" and r["threads"] == "24")
@@ -30,7 +45,7 @@ for n in ns:
 
 # 2. core-type pinning
 fg, ax = plt.subplots(1, 3, figsize=(7.2, 2.4)); P = rd(O / "pin_P.csv"); E = rd(O / "pin_E.csv"); A = rd(O / "pin_all.csv")
-for rows_, lab, mk, col in ((P, "P-cores only", "o", "C0"), (E, "E-cores only", "s", "C3"), (A, "close, 0--23 (P first)", "^", "C2")):
+for rows_, lab, mk, col in ((P, "P-cores only", "o", "C0"), (E, "E-cores only", "s", "C3"), (A, "close, 0–23 (P first)", "^", "C2")):
     eb(ax[0], rows_, "threads", "ms_per_step_median", "ms_per_step_min", "ms_per_step_max", fmt=mk + "-", ms=3, lw=.9, color=col, label=lab)
     thr = f(rows_, "threads"); y = 16000 * 15999 / (f(rows_, "ms_per_step_median") * 1e-3) / 1e9
     ax[1].plot(thr, y, mk + "-", ms=3, lw=.9, color=col, label=lab)
@@ -39,8 +54,8 @@ ax[1].set(xlabel="threads", ylabel="throughput (G pair/s)", title="(b) throughpu
 t1P = 2 * f(P, "ms_per_step_median")[1]  # steady-state single P-core time (2 x the 2-thread time); the 1-thread run shows intermittent clock boosts
 print('P-core reference ms/step', t1P, ' E-core 1-thread', f(E, 'ms_per_step_median')[0], ' ratio', f(E, 'ms_per_step_median')[0]/t1P)
 for rows_, mk, col in ((P, "o", "C0"), (E, "s", "C3"), (A, "^", "C2")): ax[2].plot(f(rows_, "threads"), 1e3 / f(rows_, "ms_per_step_median") / (1e3 / t1P), mk + "-", ms=3, lw=.9, color=col)
-ax[2].plot([1, 24], [1, 24], "k:", lw=.8); ax[2].axhline(8 + 16 * t1P / f(E, 'ms_per_step_median')[0], color="gray", ls="--", lw=.8); ax[2].text(1.5, 8 + 16 * t1P / f(E, 'ms_per_step_median')[0] + .5, "hybrid ceiling (8 P + 16 E)", fontsize=6); ax[2].set(xlabel="threads", ylabel="speed relative to 1 P-core", title="(c) speed in P-core equivalents")
-fg.tight_layout(); fg.savefig(fig / "pinning.pdf"); plt.close(fg)
+ax[2].plot([1, 24], [1, 24], "k:", lw=.8); ax[2].axhline(8 + 16 * t1P / f(E, 'ms_per_step_median')[0], color="gray", ls="--", lw=.8); ax[2].text(1.5, 8 + 16 * t1P / f(E, 'ms_per_step_median')[0] + .5, "hybrid ceiling (8 P + 16 E)", fontsize=6); ax[2].set(xlabel="threads", ylabel="speed relative to 1 P-core", title="(c) P-core equivalents")
+fg.tight_layout(); tidy(fg); fg.savefig(fig / "pinning.pdf"); plt.close(fg)
 
 # 3. Barnes-Hut Pareto: force error vs time
 h = rd(out / "barneshut.csv"); bn = sorted({int(r["n"]) for r in h}); fg, ax = plt.subplots(1, len(bn), figsize=(7.2, 2.5), sharey=True)
@@ -54,7 +69,7 @@ for a, n in zip(ax, bn):
             if float(r["theta"]) in (0.3, 0.5, 1.0): a.annotate(r["theta"], (float(r["t_bh_ms_median"]), float(r["rms_rel_force_err"])), fontsize=5, xytext=(3, 3), textcoords="offset points")
     a.set(xlabel="ms per force evaluation (24 thr)", title=f"$N$ = {n}"); a.tick_params(which="minor", labelbottom=False)
 ax[0].set_ylabel("rms relative force error"); ax[0].legend(fontsize=6, loc="lower left")
-fg.tight_layout(); fg.savefig(fig / "pareto.pdf"); plt.close(fg)
+fg.tight_layout(); tidy(fg); fg.savefig(fig / "pareto.pdf"); plt.close(fg)
 
 # 4. Barnes-Hut breakdown + scaling
 q0 = rd(O / "bh_scaling_n_q0.csv"); q1 = rd(O / "bh_scaling_n_q1.csv"); st = rd(O / "bh_strong.csv"); wk = rd(O / "bh_weak.csv")
@@ -68,7 +83,7 @@ th = f(st, "threads"); t1 = f(st, "total_ms_median")[0]; ax[1].plot(th, t1 / f(s
 ax[1].plot([1, 24], [1, 24], "k:", lw=.8, label="ideal"); ax[1].set(xlabel="threads", ylabel="speedup", title="(b) strong scaling, $N$=256000"); ax[1].legend(fontsize=6)
 wth = f(wk, "threads"); ax[2].plot(wth, f(wk, "total_ms_median")[0] / f(wk, "total_ms_median"), "o-", ms=3, lw=.9, label="weak-scaling efficiency (total)"); ax[2].plot(wth, f(wk, "build_fraction"), "s-", ms=3, lw=.9, color="C3", label="serial-build fraction of time")
 ax[2].set(xlabel="threads ($N$ = 16000 $\\times$ threads)", ylim=(0, 1.05), title="(c) weak scaling"); ax[2].legend(fontsize=6)
-fg.tight_layout(); fg.savefig(fig / "bh_breakdown.pdf"); plt.close(fg)
+fg.tight_layout(); tidy(fg); fg.savefig(fig / "bh_breakdown.pdf"); plt.close(fg)
 
 # 5. REBOUND head-to-head
 try:
@@ -84,7 +99,7 @@ try:
     rr = sorted([r for r in R if r["impl"] == "tree" and r["n"] == "16000"], key=lambda r: float(r["theta"])); ax[1].loglog(f(rr, "ms_per_step_median"), f(rr, "rms_rel_force_err"), "s-", ms=3, lw=.9, color="C1", label="REBOUND tree")
     o1b = rd(O / "ours_bh_1thread_n16000.csv"); o1b = sorted(o1b, key=lambda r: float(r["theta"])); ax[1].loglog(f(o1b, "t_bh_ms_median"), f(o1b, "rms_rel_force_err"), "o-", ms=3, lw=.9, color="C0", label="ours BH monopole (1 thr)")
     ax[1].set(xlabel="ms per step", ylabel="rms relative force error", title="(b) accuracy vs cost, $N$=16000"); ax[1].legend(fontsize=6)
-    fg.tight_layout(); fg.savefig(fig / "rebound_timing.pdf"); plt.close(fg)
+    fg.tight_layout(); tidy(fg); fg.savefig(fig / "rebound_timing.pdf"); plt.close(fg)
 except FileNotFoundError as e: print("skip rebound figure:", e)
 
 # 6. Barnes-Hut table (rms error, speedup) for report
@@ -121,11 +136,11 @@ try:
     ax[0].set(xlabel="threads", ylabel="tree build time (ms)", title="(a) build time"); ax[0].legend(fontsize=5.5)
     s0 = rd(O / "bh_strong.csv"); s1 = rd(O / "bh_strong_pb1.csv"); th_ = f(s0, "threads")
     ax[1].plot(th_, f(s0, "total_ms_median")[0] / f(s0, "total_ms_median"), "o--", ms=3, lw=.9, mfc="none", label="serial build"); ax[1].plot(f(s1, "threads"), f(s0, "total_ms_median")[0] / f(s1, "total_ms_median"), "s-", ms=3, lw=.9, label="parallel build")
-    ax[1].plot([1, 24], [1, 24], "k:", lw=.8, label="ideal"); ax[1].set(xlabel="threads", ylabel="speedup of the whole force evaluation", title="(b) strong scaling, $N$=256000"); ax[1].legend(fontsize=6)
+    ax[1].plot([1, 24], [1, 24], "k:", lw=.8, label="ideal"); ax[1].set(xlabel="threads", ylabel="speedup (whole evaluation)", title="(b) strong scaling, $N$=256000"); ax[1].legend(fontsize=6)
     a0 = rd(O / "bh_scaling_n_q0.csv") + rd(O / "bh_big_pb0.csv"); a1 = rd(O / "bh_scaling_n_q0_pb1.csv") + rd(O / "bh_big_pb1.csv")
     ax[2].loglog(f(a0, "n"), f(a0, "total_ms_median"), "o--", ms=3, lw=.9, mfc="none", label="serial build"); ax[2].loglog(f(a1, "n"), f(a1, "total_ms_median"), "s-", ms=3, lw=.9, label="parallel build")
-    nn = np.array([1e5, 4e6]); ax[2].loglog(nn, 43.7 * (nn / 1e5) * np.log(nn) / np.log(1e5), ":", color="gray", label="$\\propto N\\ln N$"); ax[2].set(xlabel="$N$", ylabel="ms per force evaluation (24 thr)", title="(c) up to $4\\times10^6$ particles"); ax[2].legend(fontsize=5.5)
-    fg.tight_layout(); fg.savefig(fig / "buildscale.pdf"); plt.close(fg)
+    nn = np.array([1e5, 4e6]); ax[2].loglog(nn, 43.7 * (nn / 1e5) * np.log(nn) / np.log(1e5), ":", color="gray", label="$\\propto N\\ln N$"); ax[2].set(xlabel="$N$", ylabel="ms per evaluation (24 thr)", title="(c) up to $4\\times10^6$ particles"); ax[2].legend(fontsize=5.5)
+    fg.tight_layout(); tidy(fg); fg.savefig(fig / "buildscale.pdf"); plt.close(fg)
 except FileNotFoundError as e: print("skip buildscale", e)
 
 # 9. kernel layout / precision + roofline
@@ -147,7 +162,7 @@ try:
     base = float(kr("1P", "SoA_double")["gflops"]); err = [float(kr("1P", v)["rms_rel_force_err_vs_double"]) for v in vars_]
     ax[2].bar(x, [float(kr("1P", v)["gflops"]) / base for v in vars_], .5, color="C4"); ax[2].set_xticks(x); ax[2].set_xticklabels(short, fontsize=5.5); ax[2].set(ylabel="speed relative to SoA double", title="(c) speed vs precision cost")
     for i, e in enumerate(err): ax[2].text(i, float(kr("1P", vars_[i])["gflops"]) / base + .05, f"err {e:.0e}" if e > 0 else "ref", ha="center", fontsize=5.5)
-    fg.tight_layout(); fg.savefig(fig / "roofline.pdf"); plt.close(fg)
+    fg.tight_layout(); tidy(fg); fg.savefig(fig / "roofline.pdf"); plt.close(fg)
     rows = []
     for v, nm in zip(vars_, ("AoS, double", "SoA, double", "SoA, float + dbl sums", "SoA, float")):
         r1 = kr("1P", v); peak = p32 if "float" in v or "mixed" in v else p64
@@ -173,7 +188,7 @@ try:
     ax[1].semilogx(ns, [float(next(r for r in g32 if int(r["n"]) == n)["gpairs_per_s"]) / cx[n] for n in ns], "s-", ms=3, lw=.9, label="GPU FP32 / CPU FP64")
     ax[1].semilogx(ns, [float(next(r for r in g64 if int(r["n"]) == n)["gpairs_per_s"]) / cx[n] for n in ns], "o-", ms=3, lw=.9, label="GPU FP64 / CPU FP64"); ax[1].axhline(1, color="k", ls=":", lw=.8)
     ax[1].set(xlabel="$N$", ylabel="GPU throughput / CPU throughput", yscale="log", title="(b) crossover (same $N$)"); ax[1].legend(fontsize=6)
-    fg.tight_layout(); fg.savefig(fig / "gpu_crossover.pdf"); plt.close(fg)
+    fg.tight_layout(); tidy(fg); fg.savefig(fig / "gpu_crossover.pdf"); plt.close(fg)
     ns_all = sorted({int(r["n"]) for r in G}); rows = []
     for n in ns_all:
         a = next(r for r in g64 if int(r["n"]) == n); c = next(r for r in g32 if int(r["n"]) == n)
@@ -191,5 +206,5 @@ try:
     ax[1].set(xlabel="$t$", ylabel="separation of central masses", title="(b) bulk observable"); ax[1].legend(fontsize=6)
     ax[2].semilogy(t_[1:], P_["pos_rms_diff_mixed_vs_double"][1:], "--", lw=1, label="mixed vs double"); ax[2].semilogy(t_[1:], P_["pos_rms_diff_float_vs_double"][1:], ":", lw=1, label="float vs double"); ax[2].axhline(0.1, color="gray", lw=.6)
     ax[2].set(xlabel="$t$", ylabel="rms position difference", title="(c) trajectory divergence"); ax[2].legend(fontsize=6)
-    fg.tight_layout(); fg.savefig(fig / "precision.pdf"); plt.close(fg)
+    fg.tight_layout(); tidy(fg); fg.savefig(fig / "precision.pdf"); plt.close(fg)
 except FileNotFoundError as e: print("skip precision", e)

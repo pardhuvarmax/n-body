@@ -7,6 +7,21 @@ import matplotlib.pyplot as plt
 root = pathlib.Path(__file__).resolve().parent.parent; D = root / "data/exp"; O = root / "output/exp"; F = root / "docs/paper/figures"
 O.mkdir(parents=True, exist_ok=True); F.mkdir(parents=True, exist_ok=True)
 plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.grid": True, "grid.alpha": .25, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False})
+
+from matplotlib.ticker import NullFormatter, LogLocator, FuncFormatter
+def _fmt(v, _=None):
+    if v >= 1e6: return f"{v / 1e6:g}M"
+    if v >= 1e3: return f"{v / 1e3:g}k"
+    if v >= 0.01: return f"{v:g}"
+    return f"{v:.0e}".replace("e-0", "e-")
+def tidy(fg):
+    """Log axes: no crowded minor-tick labels; on axes spanning < 2.2 decades label 1-2-5 ticks compactly."""
+    for a in fg.axes:
+        for axis, sc, lim in ((a.xaxis, a.get_xscale(), a.get_xlim()), (a.yaxis, a.get_yscale(), a.get_ylim())):
+            if sc != "log": continue
+            axis.set_minor_formatter(NullFormatter())
+            if np.log10(lim[1] / lim[0]) < 2.2:
+                axis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5))); axis.set_major_formatter(FuncFormatter(_fmt))
 what = sys.argv[1:] or ["drift", "relax", "df", "sweep", "resolution"]
 def tab(p): return np.genfromtxt(p, delimiter=",", names=True)
 
@@ -31,7 +46,7 @@ if "drift" in what:
             ax[1].errorbar(th_, [p[3] for p in pts], yerr=[0 if np.isnan(p[4]) else p[4] for p in pts], fmt=mk + ":", ms=3, mfc="none", capsize=2, lw=.9, label=f"final $|\\mathbf{{P}}|$, {lab}")
     if (None, None) in stats: ax[1].axhline(stats[(None, None)][0], color="k", ls="--", lw=.8, label="direct: max $|\\Delta E/E_0|$")
     ax[1].set(xscale="log", yscale="log", xlabel="opening angle $\\theta$", title="(b) drift vs $\\theta$ (mean $\\pm$ s.d.)"); ax[1].legend(fontsize=5.5)
-    fg.tight_layout(); fg.savefig(F / "drift_theta.pdf"); plt.close(fg); (O / "drift_vs_theta.csv").write_text("\n".join(rows) + "\n"); print("\n".join(rows))
+    fg.tight_layout(); tidy(fg); fg.savefig(F / "drift_theta.pdf"); plt.close(fg); (O / "drift_vs_theta.csv").write_text("\n".join(rows) + "\n"); print("\n".join(rows))
 
 # ---------------------------------------------------------------- two-body relaxation vs N
 if "relax" in what:
@@ -52,9 +67,9 @@ if "relax" in what:
     ax[1].loglog(xs, k1 / xs, "k-", lw=.9, label="$c/N$ (fixed $\\ln\\Lambda$)"); ax[1].loglog(xs, k * np.log(0.11 * xs) / xs, "C3--", lw=.9, label="$c\\,\\ln(0.11N)/N$")
     ax[1].set(xlabel="$N$", ylabel="$d\\langle(\\Delta\\varepsilon)^2\\rangle/dt$", title=f"(b) rate vs $N$ (fit: $N^{{{p[0]:.2f}}}$)"); ax[1].legend(fontsize=6)
     ax[2].errorbar(Ns, S * Ns, yerr=E * Ns, fmt="o", ms=3, capsize=2); ax[2].axhline(k1, color="k", lw=.8); ax[2].set_xscale("log"); ax[2].set(xlabel="$N$", ylabel="rate $\\times N$", title="(c) rate$\\times N$ is flat")
-    fg.tight_layout(); fg.savefig(F / "relaxation.pdf"); plt.close(fg)
+    fg.tight_layout(); tidy(fg); fg.savefig(F / "relaxation.pdf"); plt.close(fg)
     rows = ["n,seeds,diffusion_rate,stderr"] + [f"{n},{ns_},{s:.5e},{e:.2e}" for n, ns_, s, e in res]
-    (O / "relaxation.csv").write_text("\n".join(rows) + f"\n# power-law exponent {p[0]:.3f}; weighted fits: c/N chi2={chi_1:.1f} (c={k1:.4e}); c*ln(0.11N)/N chi2={chi_l:.1f} (c={k:.4e}); 5 dof\n"); print("\n".join(rows)); print(f"exponent {p[0]:.3f}; chi2 1/N {chi_1:.1f}, ln-form {chi_l:.1f}")
+    (O / "relaxation.csv").write_text("\n".join(rows) + f"\n# power-law exponent {p[0]:.3f}; weighted fits: c/N chi2={chi_1:.1f} (c={k1:.4e}); c*ln(0.11N)/N chi2={chi_l:.1f} (c={k:.4e}); 6 dof\n"); print("\n".join(rows)); print(f"exponent {p[0]:.3f}; chi2 1/N {chi_1:.1f}, ln-form {chi_l:.1f}")
 
 # ---------------------------------------------------------------- dynamical friction vs Chandrasekhar
 def chandra(ms, lnL, r0, vc0, t_end, dt=0.002, M=1.0, a=1.0):
@@ -102,7 +117,7 @@ if "df" in what:
         for p in runs:
             if (p / "diagnostics.csv").exists(): d = tab(p / "diagnostics.csv"); ax[1].semilogy(d["time"], np.abs(d["dE_rel"]) + 1e-12, lw=.6, color=f"C{k}", alpha=.6, label=f"$N_h$={n}" if p == runs[0] else None)
     ax[1].set(xlabel="$t$", ylabel="$|E-E_0|/|E_0|$", title="(b) energy error of the runs"); ax[1].legend(fontsize=5.5)
-    fg.tight_layout(); fg.savefig(F / "dynfric.pdf"); plt.close(fg); (O / "dynfric.csv").write_text("\n".join(rows) + "\n"); print("\n".join(rows))
+    fg.tight_layout(); tidy(fg); fg.savefig(F / "dynfric.pdf"); plt.close(fg); (O / "dynfric.csv").write_text("\n".join(rows) + "\n"); print("\n".join(rows))
 
 # ---------------------------------------------------------------- merger parameter sweep (mean +- s.d. over seeds) and resolution study
 def softened_potential(P, M, eps=0.05, chunk=1000):
@@ -161,7 +176,7 @@ if "sweep" in what:
             for (aa, s, n), v in runs.items():
                 if aa == nm and n == 8000: a.plot(v["t"], v["sep"], lw=1 if s == 12345 else .5, alpha=1 if s == 12345 else .35, color=f"C{k}", label=lb if s == 12345 else None)
         a.set_title(tt, fontsize=7.5); a.set(xlabel="$t$"); a.legend(fontsize=6); a.set_yscale("log")
-    ax[0].set_ylabel("bulge separation"); fg.tight_layout(); fg.savefig(F / "sweep_sep.pdf"); plt.close(fg)
+    ax[0].set_ylabel("bulge separation"); fg.tight_layout(); tidy(fg); fg.savefig(F / "sweep_sep.pdf"); plt.close(fg)
     fg, ax = plt.subplots(2, 5, figsize=(7.2, 4.0))
     for a, nm in zip(ax.ravel(), names):
         v = runs.get((nm, 12345, 8000))
@@ -169,7 +184,7 @@ if "sweep" in what:
         P, gal, comp = v["P"], v["gal"], v["comp"]; b = comp != 2
         for g, c in ((0, "#1f77b4"), (1, "#d62728")): s = b & (gal == g); a.plot(P[s, 0], P[s, 1], ".", ms=1.1, color=c, alpha=.7)
         a.set_xlim(-25, 25); a.set_ylim(-25, 25); a.set_aspect("equal"); a.set_xticks([]); a.set_yticks([]); a.set_title(nm.replace("_", " "), fontsize=6.5, pad=2); a.grid(False)
-    fg.tight_layout(pad=.3); fg.savefig(F / "sweep_final.png", dpi=300); plt.close(fg)
+    fg.tight_layout(pad=.3); tidy(fg); fg.savefig(F / "sweep_final.png", dpi=300); plt.close(fg)
 
 if "resolution" in what:
     byn = {}
@@ -190,4 +205,4 @@ if "resolution" in what:
     for k, n in enumerate(ns_):
         for j, v in enumerate(byn[n]): ax[2].plot(v["t"], v["sep"], lw=1 if j == 0 else .5, alpha=1 if j == 0 else .4, color=f"C{k}", label=f"$N$={n}" if j == 0 else None)
     ax[2].set(xlabel="$t$", ylabel="bulge separation", yscale="log", title="(c) separation"); ax[2].legend(fontsize=5.5)
-    fg.tight_layout(); fg.savefig(F / "resolution.pdf"); plt.close(fg)
+    fg.tight_layout(); tidy(fg); fg.savefig(F / "resolution.pdf"); plt.close(fg)
