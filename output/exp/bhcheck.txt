@@ -1,0 +1,2 @@
+N=200000 quad=1 depth=4: serial-vs-parallel build force difference: max 4.772e-16 rms 3.589e-17
+serial build ms: bbox 0.16 insert 26.01 moments 4.04 | parallel: bbox 0.23 build 16.72 skeleton-moments 0.62

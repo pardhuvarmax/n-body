@@ -1,0 +1,4 @@
+single job, 24 threads, spin_pp N=8000: 107 s
+sweep seed 12345 wall: 957 s
+sweep seed 2 wall: 838 s
+sweep seed 3 wall: 832 s

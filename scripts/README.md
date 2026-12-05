@@ -5,3 +5,10 @@
 * `structure.py` – Lagrange radii of disk/halo in first/last frame of a run directory.
 Run from the repo root after building (`cmake -S . -B build -DCMAKE_CXX_COMPILER=/usr/bin/g++ && cmake --build build`).
 * `report_figures.py` – light-style figures and LaTeX tables for `docs/report` from the recorded CSVs and frames.
+* `exp_perf.sh` – all performance experiments (direct benchmark, P/E-core pinning, per-core speed, Barnes–Hut Pareto, build/traverse breakdown, strong/weak scaling) → `output/benchmark.csv`, `output/barneshut.csv`, `output/exp/`. Needs an idle machine.
+* `exp_rebound.sh`, `rebound_timing.py` – head-to-head timing and force accuracy vs REBOUND on identical ICs.
+* `exp_physics.sh [drift|relax|df|sweep|single|resolution|all] [seeds]` – energy drift vs θ, two-body relaxation vs N, dynamical friction, 3-seed merger sweep, resolution study (raw runs → `data/exp`, git-ignored).
+* `exp_analyze.py` – analysis of the physics runs → `output/exp/*.csv`, `docs/report/figures/`.
+* `exp_figures.py` – performance figures and LaTeX tables for the report.
+* `exp_perf2.sh` – parallel tree build vs threads, scaling to 4·10⁶ particles, kernel layout/precision + FMA/triad peaks (idle machine).
+* `exp_block.sh` – individual (block) timesteps vs fixed global step.

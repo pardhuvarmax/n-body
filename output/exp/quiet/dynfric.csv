@@ -1,0 +1,7 @@
+run,best_lnLambda,rms_dev_r_over_a,r_at_T
+BH quad $N$=10000,,,0.523
+BH quad $N$=50000,,,0.370
+BH quad $N$=100000,,,0.402
+direct $N$=10000,,,0.539
+chandrasekhar_fit,2.25,0.0323,
+chandrasekhar_apriori,3.00,,

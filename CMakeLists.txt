@@ -6,7 +6,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 find_package(OpenMP REQUIRED COMPONENTS CXX)
-add_executable(nbody src/main.cpp src/solver.cpp src/bh.cpp src/ic.cpp src/io.cpp)
+add_executable(nbody src/main.cpp src/solver.cpp src/bh.cpp src/ic.cpp src/io.cpp src/kernels.cpp)
 target_include_directories(nbody PRIVATE include)
 target_link_libraries(nbody PRIVATE OpenMP::OpenMP_CXX)
 # No -ffast-math: keeps IEEE semantics so seq/OpenMP results are comparable.

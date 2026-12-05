@@ -138,3 +138,43 @@ double make_kepler(System& s, double m1, double m2, double a, double e) {
   s.x[1] = -m1 / Mt * r; s.vy[1] = -m1 / Mt * v;
   return 2 * PI * std::sqrt(a * a * a / (s.G * Mt));
 }
+
+void make_plummer(System& s, const PlummerParams& p) {
+  Rng rng(p.seed);
+  std::uniform_real_distribution<double> U(0.0, 1.0);
+  const size_t off = p.ms > 0 ? 1 : 0;
+  s.resize(p.n + off);
+  const double mp = p.M / p.n;
+  // Hernquist isotropic DF (Hernquist 1990, eq. 17): f(q) ~ (1-q^2)^(-5/2) [3 asin q + q sqrt(1-q^2) (1-2q^2) (8q^4-8q^2-3)], q = sqrt(-E a / GM)
+  auto fH = [](double q) { double w = 1 - q * q; return std::pow(w, -2.5) * (3 * std::asin(q) + q * std::sqrt(w) * (1 - 2 * q * q) * (8 * q * q * q * q - 8 * q * q - 3)); };
+  for (size_t i = 0; i < p.n; ++i) {
+    const size_t k = off + i;
+    double u = p.umax * (1e-12 + U(rng)), r, ve, v;
+    if (p.model == 2) { double su = std::sqrt(u); r = p.a * su / (1 - su); ve = std::sqrt(2 * s.G * p.M / (r + p.a)); }
+    else { r = p.a / std::sqrt(std::pow(u, -2.0 / 3) - 1.0); ve = std::sqrt(2 * s.G * p.M / std::sqrt(r * r + p.a * p.a)); }
+    if (p.model == 0) {
+      double q, g;
+      do { q = U(rng); g = 0.1 * U(rng); } while (g > q * q * std::pow(1 - q * q, 3.5));  // g(q)=q^2(1-q^2)^{7/2} <= 0.0921
+      v = q * ve;
+    } else if (p.model == 1) {  // Gaussian, sigma^2 = GM / (6 sqrt(r^2+a^2)) (exact isotropic Jeans solution for the Plummer sphere)
+      std::normal_distribution<double> N01(0.0, 1.0); double sg = std::sqrt(s.G * p.M / (6 * std::sqrt(r * r + p.a * p.a)));
+      v = std::sqrt(std::pow(sg * N01(rng), 2) + std::pow(sg * N01(rng), 2) + std::pow(sg * N01(rng), 2));
+    } else {  // Hernquist: rejection on v^2 f(q(v)) with a per-radius maximum found on a fine non-uniform grid
+      const double psi = s.G * p.M / (r + p.a), qmax2 = psi * p.a / (s.G * p.M); double gmax = 0; const int NG = 400;
+      auto gv = [&](double x) { double vv = x * ve, q2 = (psi - 0.5 * vv * vv) * p.a / (s.G * p.M); if (q2 <= 0) return 0.0; if (q2 >= 1) q2 = 1 - 1e-12; return vv * vv * fH(std::sqrt(q2)); };
+      for (int j = 1; j < NG; ++j) { double x = (double)j / NG; x = x * x; gmax = std::max(gmax, gv(x)); }
+      gmax *= 1.2; double x; do { x = U(rng); } while (U(rng) * gmax > gv(x)); v = x * ve; (void)qmax2;
+    }
+    double c = 2 * U(rng) - 1, ph = 2 * PI * U(rng), q3 = std::sqrt(1 - c * c);
+    double c2 = 2 * U(rng) - 1, ph2 = 2 * PI * U(rng), q32 = std::sqrt(1 - c2 * c2);
+    s.m[k] = mp; s.gal[k] = 0; s.comp[k] = 2;
+    s.x[k] = r * q3 * std::cos(ph); s.y[k] = r * q3 * std::sin(ph); s.z[k] = r * c;
+    s.vx[k] = v * q32 * std::cos(ph2); s.vy[k] = v * q32 * std::sin(ph2); s.vz[k] = v * c2;
+  }
+  if (off) {
+    double Menc = p.M * std::pow(p.r0, 3) / std::pow(p.r0 * p.r0 + p.a * p.a, 1.5);
+    s.m[0] = p.ms; s.gal[0] = 1; s.comp[0] = 0;
+    s.x[0] = p.r0; s.vy[0] = std::sqrt(s.G * Menc / p.r0);
+  }
+  recentre(s);
+}

@@ -1,0 +1,9 @@
+run,seeds,r_at_T_mean,r_at_T_std,fit_lnLambda,rms_dev_r_over_a
+BH quad N=10000,3,0.494,0.091,,
+BH quad N=50000,3,0.371,0.027,2.25,0.027
+BH quad N=100000,2,0.399,0.003,2.0,0.0271
+direct N=10000,1,0.539,,,
+chandrasekhar_fit,,,,2.00,0.0271
+chandrasekhar_apriori,,,,3.00,
+per-seed fitted lnLambda N=50000,3,,,2.25;2.00;2.25,
+per-seed fitted lnLambda N=100000,2,,,2.25;2.00,

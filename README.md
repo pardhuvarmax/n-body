@@ -46,23 +46,8 @@ throughout (−2.7e-5 final), |p| ≤ 2e-15, centres first reach pericentre ≈ 
 2.5 ms/step, peak RSS 4.9 MB. Sequential and OpenMP results are bit-identical on all benchmark cases
 (max position difference 0) because each particle's force is always summed in the same order.
 
-**Scaling** – `benchmark.csv`, `benchmark.png`. Sequential: 0.97 / 3.8 / 15.2 / 60.7 / 196 ms per step at
-N = 1k / 2k / 4k / 8k / 16k (≈ 1 G pair-interactions/s, scales ∝ N²). Best speedup: 8.3× at N = 4000 with
-24 threads (efficiency 0.35), 9.5× at N = 8000. **Caveats**: (i) the CPU is hybrid (8 P-cores, 16 slower E-cores) so
-efficiency per thread is inherently < 1 beyond 8 threads; (ii) a VirtualBox VM using ~4 cores was running the whole
-time, so timings are noisy and non-monotonic in places (min of 5 reps reported); (iii) small N is overhead-dominated.
-
-## Limitations (read before interpreting images)
-* **Softening** suppresses close encounters below ε and biases the force at r ≲ 2ε; it is a numerical
-  convenience, not physics.
-* **Finite N / relaxation**: 4000 particles per system is far below a real galaxy; two-body relaxation and shot
-  noise are much stronger than in reality. Disk particles are tracers of a smooth mass distribution only loosely.
-* **No halo**: a self-gravitating disk without a halo is bar/spiral-unstable; the initial velocity field uses a
-  spherical approximation. Initial conditions are not an equilibrium model.
-* **Fixed global dt** under-resolves orbits near the central point masses; energy conservation (above) is the
-  check that it is adequate, not a proof of trajectory accuracy (N-body trajectories are chaotic).
-* Energy drift is *measured* from the code's own softened potential; it shows integrator consistency, not
-  agreement with real galaxies. No independent reference code (e.g. REBOUND) has been run yet.
+**Scaling** – see the *Extended study* section below (the first-round numbers were measured with short, cold runs on a
+low-power profile and are superseded).
 
 ## Extensions (second round)
 
@@ -73,17 +58,9 @@ enclosed mass, halo particles get an isotropic Jeans-equation dispersion; disks 
 to 4e-6 but is **not an exact equilibrium**: halo r50 grew 3.3 → 3.8 and disk r90 3.0 → 5.0 (heating); see `scripts/structure.py`.
 
 **Barnes-Hut** (`src/bh.cpp`, `--impl bh --theta 0.5`): monopole octree, serial build, OpenMP traversal.
-`nbody bhtest` (`output/barneshut.csv`, 16 threads) vs direct OpenMP summation on the halo IC:
+`nbody bhtest` (`output/barneshut.csv`) compares it with direct OpenMP summation; current numbers (24 threads, monopole and quadrupole) are in the *Extended study* below.
 
-| N | θ | direct (ms) | BH (ms) | speedup | rms rel. force error |
-|---|---|---|---|---|---|
-| 4 000 | 0.5 | 3.8 | 3.3 | 1.1× | 7.2e-3 |
-| 16 000 | 0.5 | 36.9 | 14.3 | 2.6× | 6.5e-3 |
-| 64 000 | 0.5 | 457.6 | 65.1 | 7.0× | 6.8e-3 |
-| 64 000 | 0.3 | 457.6 | 205.7 | 2.2× | 2.1e-3 |
-| 64 000 | 1.0 | 457.6 | 20.9 | 21.9× | 3.9e-2 |
-
-Break-even is around N ≈ 4000 (θ = 0.5); below that direct summation wins. **BH is not energy/momentum-conserving**:
+Break-even is around N ≈ 10⁴ for ~1 % force error; below that direct summation wins. **BH is not energy/momentum-conserving**:
 the N = 20 000 production run (`data/merger_n20000`, 12 000 steps, 247 s wall, 19.7 ms/step, 241 frames) drifts
 ΔE/|E0| = 2.4e-3 and |p| = 2.3e-3 by T = 60 (direct runs: ≤ 5e-5 and ~1e-15), because tree forces are not pairwise
 antisymmetric. Use direct summation when conservation matters; use BH for the large demonstration run.
@@ -112,3 +89,31 @@ Playing the H.264 MP4s in VLC on Arch needs `vlc-plugin-ffmpeg`. Interactive: `p
 
 Files: `src/` (solver, `bh.cpp`, ICs, VTP writer); `include/nbody.hpp`; `configs/`; `scripts/` (validate, analyze, rebound_check, structure);
 `visualization/render.py`; `data/` (generated); `output/` (CSV, PNG, videos).
+
+## Extended study (paper: `docs/report/nbody.pdf`, 19 pages)
+Title: *Accuracy, Parallel Scaling and Physical Validation of Direct and Barnes–Hut N-Body Solvers*. All numbers below are
+measured (`output/exp/`); power profile `performance` unless stated (`output/exp/quiet/` holds the same suite under `quiet`).
+
+* **Solvers**: Barnes–Hut quadrupole (`--quad 1`), optional **parallel tree build** (`--par_build 1 --build_depth 4`,
+  forces identical to the serial build to 5e-16; 2.8–3.3× faster build, helps at N ≈ 1e5, not at N ≥ 1e6), direct-kernel
+  **AoS/SoA/float/mixed** study with measured FMA peaks and roofline (`nbody kernels`), **block timesteps** (`nbody block`),
+  exact-DF Plummer/Hernquist spheres (`--scenario plummer --model 0|1|2`), BH to N = 4·10⁶.
+* **Hybrid cores**: one E-core is 4.1× slower than a P-core; 24 threads reach 9.2 P-core equivalents of an 8P+16E ceiling
+  of 11.9 (77 %; 94 % under `quiet`). Direct 24-thread speedup vs one serial thread: 8.9× at N = 16 000.
+* **Barnes–Hut Pareto** (N = 2.56·10⁵, θ = 0.5): monopole 26.8× faster than direct, 1.1 % rms force error; quadrupole 22.9×,
+  0.18 %; quadrupole θ = 0.5 beats monopole θ = 0.3 in both time and error. Serial build = 22 % of time at N = 10⁶.
+* **Kernel**: SoA double 39.9 GFLOP/s (46 % of the P-core FP64 FMA peak); float 108.6 GFLOP/s (63 % of FP32 peak), force error 2e-6.
+* **Block timesteps**: ≤ 1.3× fewer pair interactions at equal energy error, no gain at higher accuracy (error floor ~1e-3); a negative result.
+* **Energy drift vs θ** (N = 4000, T = 60, 3 seeds): direct 5.8e-5; quadrupole θ = 0.3: 5.5e-5; monopole θ = 0.3: 9.1e-4.
+* **REBOUND head-to-head** (same ICs, single thread): ours 2.4–2.6× faster direct, 1.1–1.4× faster tree.
+* **Physics** (3 realisations per case unless noted): dynamical friction vs Chandrasekhar (fitted lnΛ = 2.0–2.25, rms 0.03 a);
+  relaxation rate ∝ N^−0.93; exact-DF spheres stay in equilibrium while Jeans-sampled ones drift (r90 +12 %); 30-run merger sweep
+  (prograde tails, retrograde compact, outcome scatter between realisations); resolution study N = 4000–64 000 (1 realisation each).
+* **Chaos**: the same seed gave different merger outcomes (separation 4.5 vs 0.09 at T = 100) from two builds of the code that
+  differ only in rounding: results are bit-reproducible per binary, not across builds.
+* **Reproduce**: `scripts/exp_perf.sh`, `exp_perf2.sh` (idle machine), `exp_rebound.sh`, `exp_block.sh`, `exp_physics.sh [mode] [seeds]`,
+  `exp_analyze.py`, `exp_figures.py`, then `latexmk -pdf docs/report/nbody.tex`.
+* **Remaining caveats**: author, affiliation, ORCID, CRediT and Zenodo DOI are placeholders; no GPU (no verified driver, and system
+  settings are not changed by this project); the galaxy (disk+halo) model is still not an exact equilibrium (only single-component
+  spheres have exact DFs here); the resolution study is one realisation per N. References were verified against ADS/Crossref/publisher
+  pages (titles/pages/years); details such as chapter numbers should still be checked by the author before submission.

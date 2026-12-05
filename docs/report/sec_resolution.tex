@@ -1,0 +1,18 @@
+\subsection{Resolution study}\label{sec:res}
+To see which features of the encounter survive an increase in resolution we ran the pro--pro, $q=1$, $r_p=4$ configuration (same seed, so the realisations differ with $N$) at $N=4000$, $8000$, $16\,000$, $32\,000$ and $64\,000$ (Table~\ref{tab:res}, Fig.~\ref{fig:res}). The pericentre distance ($3.35$--$3.55$), the time of pericentre and the merger by $T=100$ (final separation $0.08$--$0.18$) are the same at all resolutions. The disk extent $r_{90}$ is $27$--$35$ for both galaxies at all $N$ and the unbound fraction is $5.5$--$8.6\%$, without a clear trend with $N$: the variation between sizes ($\pm3$ in $r_{90}$) is comparable to the variation between realisations at fixed $N=8000$ ($\pm2$--$3$, Table~\ref{tab:sweep}). So the gross features (orbit, merger, tail extent to within the scatter) are resolved already at $N=4000$, while a finer quantity such as the unbound fraction would need ensembles at each $N$ to detect any trend. Each size is a single realisation.
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{rccccc}
+\toprule
+$N$ & $r_p$ (meas.) & final sep. & unbound & $r_{90}$ gal.~1 & $r_{90}$ gal.~2 \\
+\midrule
+\input{tab_resolution.tex}\\
+\bottomrule
+\end{tabular}
+\caption{Resolution study of the pro--pro, $q=1$ encounter at $T=100$ (one realisation per $N$).}\label{tab:res}
+\end{table}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/resolution.pdf}
+\caption{Resolution study: (a) unbound baryon fraction and (b) disk extent $r_{90}$ against $N$; (c) separation of the central masses against time.}\label{fig:res}
+\end{figure}

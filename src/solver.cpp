@@ -13,10 +13,10 @@ void System::resize(size_t N) {
 // Acceleration on particle i from all j != i (Plummer-softened Newtonian gravity).
 // noinline: serial and OpenMP paths must run the exact same compiled inner loop (fair baseline).
 __attribute__((noinline)) static void accel_one(const System& s, size_t i, double& ox, double& oy, double& oz) {
-  const double* __restrict X = s.x.data();
-  const double* __restrict Y = s.y.data();
-  const double* __restrict Z = s.z.data();
-  const double* __restrict M = s.m.data();
+  const double* __restrict X = (const double*)__builtin_assume_aligned(s.x.data(), 64);
+  const double* __restrict Y = (const double*)__builtin_assume_aligned(s.y.data(), 64);
+  const double* __restrict Z = (const double*)__builtin_assume_aligned(s.z.data(), 64);
+  const double* __restrict M = (const double*)__builtin_assume_aligned(s.m.data(), 64);
   const double xi = X[i], yi = Y[i], zi = Z[i], e2 = s.eps * s.eps;
   double sx = 0, sy = 0, sz = 0;
   auto range = [&](size_t a, size_t b) {
@@ -42,6 +42,11 @@ void accel_omp(System& s) {
 // dynamic chunks balance load across this CPU's mixed P/E cores; per-i summation order is unchanged.
 #pragma omp parallel for schedule(dynamic, 16)
   for (long i = 0; i < (long)s.n; ++i) accel_one(s, i, s.ax[i], s.ay[i], s.az[i]);
+}
+
+void accel_subset(System& s, const std::vector<int>& idx) {
+#pragma omp parallel for schedule(dynamic, 4)
+  for (long k = 0; k < (long)idx.size(); ++k) { size_t i = idx[k]; accel_one(s, i, s.ax[i], s.ay[i], s.az[i]); }
 }
 
 void accel(System& s, Method m) {

@@ -1,0 +1,12 @@
+kind,variant,n,threads,ms_median,ms_min,ms_max,gpairs_per_s,gflops,rms_rel_force_err_vs_double,bytes_per_pair_from_L2_or_DRAM
+peak,fp64_fma_gflops,0,1,86.65,86.65,86.65,0,86.65,0,
+peak,fp32_fma_gflops,0,1,173.35,173.35,173.35,0,173.35,0,
+peak,triad_GBs,0,1,26.53,26.53,26.53,0,0,0,
+kernel,SoA_double,4000,1,8.0648,7.9768,8.1714,1.9839,39.678,0.000e+00,
+kernel,AoS_double,4000,1,9.2870,9.2114,9.3812,1.7228,34.457,1.168e-16,
+kernel,SoA_float,4000,1,2.9712,2.9511,3.0029,5.3851,107.702,1.267e-06,
+kernel,SoA_mixed_float_blocks_double_sum,4000,1,3.3421,3.2978,3.4336,4.7874,95.748,1.215e-06,
+kernel,SoA_double,16000,1,128.1905,127.9590,128.4836,1.9970,39.941,0.000e+00,
+kernel,AoS_double,16000,1,147.9726,147.7658,148.1331,1.7301,34.601,1.137e-16,
+kernel,SoA_float,16000,1,47.1658,47.0307,47.3309,5.4277,108.553,2.065e-06,
+kernel,SoA_mixed_float_blocks_double_sum,16000,1,52.8742,52.8262,53.0807,4.8417,96.834,9.349e-07,

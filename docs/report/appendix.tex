@@ -1,0 +1,109 @@
+\section{Derivations}\label{app:deriv}
+\subsection{Softened gravity is Hamiltonian}\label{app:soft}
+Define $W=-G\sum_{i<j}m_im_j\,(r_{ij}^2+\varepsilon^2)^{-1/2}$ with $r_{ij}=|\mathbf r_i-\mathbf r_j|$. Then
+\begin{equation}
+-\nabla_{\mathbf r_i}W=-G\sum_{j\ne i}m_im_j\,\frac{\mathbf r_i-\mathbf r_j}{(r_{ij}^2+\varepsilon^2)^{3/2}}=m_i\mathbf a_i,
+\end{equation}
+which is Eq.~(\ref{eq:force}). The force on $i$ from $j$ is equal and opposite to that on $j$ from $i$ and central, so $\mathbf P$ and $\mathbf L$ are conserved exactly by the continuous dynamics, and $E=K+W$ is conserved because $W$ does not depend on time. A cell approximation breaks the pairwise antisymmetry, which is why tree forces do not conserve $\mathbf P$.
+
+\subsection{Leapfrog: order and conservation}\label{app:kdk}
+Let $A=e^{\frac{\Delta t}{2}\mathcal L_K}$ (kick), $B=e^{\Delta t\,\mathcal L_D}$ (drift), where $\mathcal L_K,\mathcal L_D$ are the Liouville operators of $W$ and of the kinetic energy $K$. The KDK map is $A\,B\,A$. Each factor is the exact flow of a Hamiltonian ($W$ or $K$) and therefore symplectic; so is the product. By the symmetric Baker--Campbell--Hausdorff formula,
+\begin{equation}
+A\,B\,A=\exp\!\Big[\Delta t\,\big(\mathcal L_K+\mathcal L_D\big)+\Delta t^3\Big(\tfrac{1}{12}[\mathcal L_D,[\mathcal L_D,\mathcal L_K]]-\tfrac1{24}[\mathcal L_K,[\mathcal L_K,\mathcal L_D]]\Big)+O(\Delta t^5)\Big],
+\end{equation}
+so the map is the exact flow of a modified (``shadow'') Hamiltonian $\tilde H=H+O(\Delta t^2)$ and the global error after fixed time is $O(\Delta t^2)$. The true energy oscillates by $O(\Delta t^2)$ with no secular drift for as long as the shadow series is valid~\cite{HLW06}. Time reversibility follows from $A\,B\,A$ being palindromic. The observed convergence order from two step sizes is $p=\log_2[e(\Delta t)/e(\Delta t/2)]$.
+
+\subsection{Quadrupole expansion}\label{app:quad}
+For a source cell with centre of mass $\mathbf R$ and a field point $\mathbf r$, let $\mathbf d=\mathbf r-\mathbf R$ and $\mathbf x_k=\mathbf r_k-\mathbf R$. Expanding $|\mathbf d-\mathbf x|^{-1}$ in $\mathbf x$,
+\begin{equation}
+\frac1{|\mathbf d-\mathbf x|}=\frac1d+\frac{\mathbf d\cdot\mathbf x}{d^3}+\frac{3(\mathbf d\cdot\mathbf x)^2-d^2x^2}{2d^5}+O\!\Big(\frac{x^3}{d^4}\Big).
+\end{equation}
+Summing with weights $m_k$ the dipole term vanishes (centre of mass), leaving the potential
+\begin{equation}
+\phi=-G\Big[\frac{M}{d}+\frac{3\,\mathbf d^TS\mathbf d-d^2\,\mathrm{tr}S}{2d^5}\Big],\qquad S_{ab}=\sum_km_kx_{k,a}x_{k,b}.
+\end{equation}
+Using $\nabla(\mathbf d^TS\mathbf d)=2S\mathbf d$, $\nabla d^{-5}=-5\mathbf d\,d^{-7}$ and $\nabla d^{-3}=-3\mathbf d\,d^{-5}$,
+\begin{equation}
+\mathbf a_{\rm quad}=-\nabla\phi_{\rm quad}=\frac G2\Big[\frac{6S\mathbf d+3\,\mathrm{tr}(S)\,\mathbf d}{d^5}-\frac{15\,(\mathbf d^TS\mathbf d)\,\mathbf d}{d^7}\Big],
+\end{equation}
+which is Eq.~(\ref{eq:quad}) with $d^2\to d^2+\varepsilon^2$ (Plummer softening applied to the expansion; a small inconsistency, quantified by the measured errors). Second moments about the origin sum additively over children; the parallel-axis theorem $S_{ab}=\sum_km_kr_{k,a}r_{k,b}-MR_aR_b$ moves them to the centre of mass (Alg.~\ref{alg:tree}).
+
+\subsection{Barnes--Hut error scaling}
+For a cell of radius $\sim s/2$ and opening ratio $s/d=\theta$, the monopole truncation error is the quadrupole term, of relative size $\sim(s/2d)^2\sim\theta^2/4$ per interaction, and for a quadrupole tree the octupole term, $\sim(s/2d)^3$. Summed over many cells the rms force error is therefore a steep power of $\theta$; from the measured values at $\theta=0.2$--$1$ (Fig.~\ref{fig:pareto}, $N=16000$) we obtain $\delta_{\rm rms}\propto\theta^{2.5}$ for the monopole tree and $\propto\theta^{4.2}$ for the quadrupole tree, steeper than the single-interaction estimate because the number of opened cells also grows as $\theta$ decreases. The expected number of interactions per particle scales as $\theta^{-3}\log N$~\cite{BH86,Hern87}, so the cost is $\propto N\log N/\theta^{3}$; we did not fit this exponent.
+
+\subsection{Initial conditions}\label{app:ic}
+\paragraph{Disk.} With $x=R/R_d$ the cumulative radial distribution of the truncated exponential disk is $F(x)=\frac{1-(1+x)e^{-x}}{1-(1+x_{\max})e^{-x_{\max}}}$, inverted by bisection; the vertical coordinate follows $\rho_z\propto\mathrm{sech}^2(z/z_0)$, sampled as $z=\frac{z_0}{2}\ln\frac{u}{1-u}$ ($u$ uniform). Circular speed in the softened potential of the enclosed mass is $v_c^2=GM(<r)r^2/(r^2+\varepsilon^2)^{3/2}$, with Gaussian dispersions $0.1\,v_c$ in the three directions.
+\paragraph{Plummer sphere.} Density $\rho=\frac{3M}{4\pi a^3}(1+r^2/a^2)^{-5/2}$, enclosed mass $M(<r)=Mr^3/(r^2+a^2)^{3/2}$; inverting $u=M(<r)/M$ gives $r=a/\sqrt{u^{-2/3}-1}$. For the exact isotropic distribution function $f(\mathcal E)\propto(-\mathcal E)^{7/2}$, the speed $v=q\,v_{\rm esc}(r)$, with $v_{\rm esc}=\sqrt{2GM}(r^2+a^2)^{-1/4}$, is drawn from $g(q)\propto q^2(1-q^2)^{7/2}$ ($q\in[0,1]$) by rejection against the bound $g_{\max}<0.1$~\cite{AHW74}; direction uniform on the sphere. Total energy $E=-3\pi GM^2/(64a)$ (we measure $-0.1457$ with $\varepsilon=0.05$, against $-0.1473$ unsoftened).
+\paragraph{Hernquist sphere.} With $\rho=\frac{M}{2\pi}\frac{a}{r(r+a)^3}$, $M(<r)=Mr^2/(r+a)^2$ and $\Phi=-GM/(r+a)$, the radius is $r=a\sqrt u/(1-\sqrt u)$ for $u=M(<r)/M$ uniform. The isotropic distribution function is $f(q)\propto(1-q^2)^{-5/2}\big[3\arcsin q+q\sqrt{1-q^2}\,(1-2q^2)(8q^4-8q^2-3)\big]$ with $q=\sqrt{-\mathcal E a/GM}$~\cite{Hern90}; at fixed $r$ the speed is drawn by rejection from $v^2f(q(v))$ for $0<v<v_{\rm esc}$, using a per-radius maximum found on a fine grid. \textbf{Plummer with Jeans sampling} uses three independent Gaussians of dispersion $\sigma^2=GM/(6\sqrt{r^2+a^2})$.
+\paragraph{Halo dispersion in the galaxy model.} The isotropic Jeans equation gives $\sigma^2(r)=\rho^{-1}\int_r^{r_t}\rho(r')GM(<r')r'^{-2}dr'$, evaluated numerically on a logarithmic grid inward from the truncation radius. For a pure Plummer sphere it reduces to $\sigma^2=GM/(6\sqrt{r^2+a^2})$, used in the Chandrasekhar integration below.
+\paragraph{Parabolic orbit.} Relative energy $E=\frac12v^2-GM_t/r=0$ gives the speed at separation $d_0$, $v^2=2GM_t/d_0$; the angular momentum per unit reduced mass at pericentre ($v_{p}=\sqrt{2GM_t/r_p}$) is $h=r_pv_p=\sqrt{2GM_tr_p}$, so $v_t=h/d_0$ and $v_r=-\sqrt{2GM_t/d_0-v_t^2}$.
+
+\subsection{Chandrasekhar dynamical friction}\label{app:cha}
+A body of mass $m_s$ moving at velocity $\mathbf v$ through a background of density $\rho$ with Maxwellian velocity dispersion $\sigma$ decelerates as~\cite{Cha43,BT08}
+\begin{equation}
+\frac{d\mathbf v}{dt}=-\frac{4\pi G^2m_s\rho\ln\Lambda}{v^3}\left[\mathrm{erf}(X)-\frac{2X}{\sqrt\pi}e^{-X^2}\right]\mathbf v,\qquad X=\frac{v}{\sqrt2\,\sigma}.
+\end{equation}
+The Coulomb logarithm is $\ln\Lambda=\ln(b_{\max}/b_{\min})$ with $b_{\min}=\max(\varepsilon,\,Gm_s/v^2)$ and $b_{\max}\sim r$. We integrate the satellite orbit with RK4 in the analytic Plummer potential $\Phi(r)=-GM/\sqrt{r^2+a^2}$ plus this drag, using $\rho(r)$ and $\sigma^2=GM/(6\sqrt{r^2+a^2})$ at the satellite's current radius, with $\ln\Lambda$ either computed a priori or fitted (one parameter) to the $N$-body orbit. The formula assumes an infinite homogeneous background, a massive satellite on a smooth orbit and neglects the host's response (self-gravity, wake) and core stalling.
+\subsection{Two-body relaxation}\label{app:relax}
+Encounters with impact parameter $b$ change a star's velocity by $\delta v_\perp\sim2Gm/(bv)$. Summing independent encounters over $b$ from $b_{\min}$ to $b_{\max}$, the mean-square velocity change per unit time is $\langle\Delta v_\perp^2\rangle/t\simeq8\pi G^2m^2n\,\ln\Lambda/v$, with $n$ the number density and $\Lambda=b_{\max}/b_{\min}$. Since $mn\propto\rho$ is $N$-independent and $m=M/N$, the energy diffusion rate scales as
+\begin{equation}
+\frac{d\langle(\Delta\varepsilon)^2\rangle}{dt}\ \propto\ \frac{\ln\Lambda}{N},\qquad \Lambda\simeq0.11\,N,
+\end{equation}
+equivalently the relaxation time $t_{\rm relax}\simeq\frac{N}{8\ln\Lambda}t_{\rm cross}$~\cite{BT08,Spi87}; the factor $0.11$ is the standard value for a self-gravitating system with $b_{\max}\sim$ system size and $b_{\min}\sim GM/(N v^2)$. Fitting the constant of proportionality leaves the $N$ dependence as the test.
+
+\section{Algorithms not shown in the text}
+\begin{algorithm}[!ht]
+\caption{One KDK step with a selectable force solver}
+\small
+\begin{algorithmic}[1]
+\State $\mathbf v\leftarrow\mathbf v+\tfrac{\Delta t}2\mathbf a$ \Comment{half kick; $\mathbf a$ valid from the previous step}
+\State $\mathbf r\leftarrow\mathbf r+\Delta t\,\mathbf v$
+\State $\mathbf a\leftarrow$ \textsc{Force}($\mathbf r$) \Comment{direct serial, direct OpenMP, or Alg.~\ref{alg:tree}}
+\State $\mathbf v\leftarrow\mathbf v+\tfrac{\Delta t}2\mathbf a$
+\end{algorithmic}
+\end{algorithm}
+\begin{algorithm}[!ht]
+\caption{Direct force on particle $i$ (shared by serial and OpenMP paths)}
+\small
+\begin{algorithmic}[1]
+\State $(s_x,s_y,s_z)\leftarrow0$
+\State \textbf{simd reduction} over $j\ne i$ (two ranges $[0,i)$ and $(i,N)$): $\mathbf d=\mathbf r_j-\mathbf r_i$; $q=m_j\,(d^2+\varepsilon^2)^{-3/2}$; $\mathbf s\mathrel{+}=q\,\mathbf d$
+\State $\mathbf a_i\leftarrow G\,\mathbf s$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Additional tables}\label{app:tables}
+\subsection{Per-core single-thread speed}\label{app:percore}
+\input{tab_percore.tex}
+\subsection{Kepler convergence}
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{rccc}
+\toprule
+steps/orbit & max $|\Delta E/E|$ & position error (10 orbits) & max $|\Delta L/L|$ \\
+\midrule
+\input{tab_kepler.tex}\\
+\bottomrule
+\end{tabular}
+\caption{Kepler convergence, $e=0.6$, ten orbits.}
+\end{table}
+\subsection{REBOUND timing}
+\input{tab_rebound.tex}
+
+\section{Reproducibility}\label{app:repro}
+Hardware and software are listed in Table~\ref{tab:hw}; \texttt{output/exp/environment.txt} records the machine state of the run. From a clean clone (Arch Linux; GCC with OpenMP, CMake, Python with NumPy/matplotlib/REBOUND, LaTeX, ParaView 6):
+\begin{verbatim}
+cmake -S . -B build -DCMAKE_CXX_COMPILER=/usr/bin/g++ && cmake --build build -j
+scripts/validate.sh                 # Kepler, timestep, isolated disk
+scripts/exp_perf.sh                 # all performance experiments (needs an idle machine)
+scripts/exp_rebound.sh              # REBOUND head-to-head
+scripts/exp_physics.sh all          # drift, relaxation, dyn. friction, sweep
+.venv/bin/python scripts/exp_analyze.py
+.venv/bin/python scripts/exp_figures.py
+.venv/bin/python scripts/report_figures.py     # snapshot figure and legacy tables
+build/nbody run --config configs/halo_n20000.cfg           # production merger
+pvbatch visualization/render.py presentation \
+  data/merger_n20000/series.pvd output/render_presentation
+cd docs/report && latexmk -pdf nbody.tex
+\end{verbatim}
+The random seed is part of every configuration. Timings depend on the machine and its power profile; physical results do not (up to floating-point reordering for multi-threaded reductions in diagnostics).

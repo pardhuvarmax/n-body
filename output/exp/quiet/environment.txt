@@ -1,0 +1,13 @@
+date: 2026-12-05T13:50:41+05:30
+kernel: 7.3.4-zen2-2-zen
+cpu: Intel(R) Core(TM) Ultra 9 275HX
+P-cores: 0-7  E-cores: 8-23
+governor: powersave  no_turbo: 0
+platform_profile: quiet  EPP: power  max_freq_kHz: 5300000
+AC online: 1 0 0 
+effective clock under load, cpu2: 2.66 GHz
+effective clock under load, cpu12 (E-core): not measured (perf names the E-core event cpu_atom/cycles; parser limitation)
+mem: 30 GiB
+compiler: g++ (GCC) 16.2.1 20260810
+loadavg at start: 1.31 2.32 3.17 2/1571 131122
+perf experiments done: 2026-12-05T14:09:51+05:30

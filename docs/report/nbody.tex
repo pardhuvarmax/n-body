@@ -1,0 +1,331 @@
+\documentclass[10.5pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[justification=centering,font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\hypersetup{colorlinks=false,pdfborder={0 0 0},hidelinks}
+\input{kernel_peaks.tex}
+\usepackage{setspace}\setstretch{1.0}
+\setlength{\parindent}{1.2em}\setlength{\abovecaptionskip}{3pt}\setlength{\textfloatsep}{8pt}\setlength{\intextsep}{6pt}\setlength{\parskip}{0pt}
+\setlist{nosep,leftmargin=1.4em}
+\pagestyle{plain}
+\newcommand{\nbody}{\texttt{nbody}}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\algrenewcommand\algorithmicindent{1.0em}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Accuracy, Parallel Scaling and Physical Validation of Direct and Barnes--Hut $N$-Body Solvers:\\[3pt] A Case Study on a Two-Galaxy Encounter}\\[10pt]
+{\large [Author name]$^{1}$}\\[2pt]
+{\small $^{1}$[Affiliation, department, city, country] \quad e-mail: [email] \quad ORCID: [0000-0000-0000-0000]}\\[4pt]
+{\small Preprint, \today}
+\end{center}
+\vspace{2pt}
+
+\begin{abstract}
+\noindent $N$-body gravity is a standard benchmark for high-performance scientific computing, yet few fully reproducible, quantitative studies exist for the hybrid performance/efficiency-core CPUs now found in laptops. We present a compact C++20/OpenMP code with serial and OpenMP direct summation and a Barnes--Hut octree with optional quadrupole moments, and evaluate it for accuracy, cost and physical fidelity. Validation uses the Kepler problem (second-order convergence), a timestep study, and a head-to-head with REBOUND on identical initial conditions. On a 24-core Intel Core Ultra 9 (8 performance + 16 efficiency cores) a single efficiency core is $4.1\times$ slower than a performance core; in units of a performance core the 24-thread direct solver delivers $9.2$ of a $11.9$ ceiling ($77\%$; $94\%$ under the laptop's low-power profile), whereas a textbook efficiency against one serial run would suggest only $37\%$. Barnes--Hut is $27\times$ faster than direct summation at $N=2.56\times10^5$ for $\theta=0.5$; adding quadrupole moments lowers the force error by a factor of about $6$ at the same $\theta$ for $5$--$25\%$ more time, and moves the error--time Pareto front: quadrupole at $\theta=0.5$ is both faster and more accurate than monopole at $\theta=0.3$. The serial tree build, not the traversal, limits scaling: it is $22\%$ of the time at $N=10^6$ on 24 threads and its share grows from $2\%$ to $27\%$ between one and 24 threads; a parallel build (forces identical to $5\times10^{-16}$) cuts the build time $2.8$--$3.3\times$. A structure-of-arrays layout and single precision speed the direct kernel up by $1.15\times$ and $2.7\times$ (to $46\%$ and $63\%$ of the measured FMA peaks), while individual timesteps save at most $1.3\times$ in pair interactions for this model. We then use the code for physical tests with known theory---dynamical friction against Chandrasekhar's formula, two-body relaxation versus $N$, equilibrium spheres from exact distribution functions, and a merger parameter sweep with three realisations per configuration plus a resolution study---and release the code, data and a ParaView pipeline. The galaxy model is a simplified collisionless toy; we make no new astrophysical claim.
+\end{abstract}
+\noindent\textbf{Keywords:} $N$-body simulation; Barnes--Hut tree code; OpenMP; hybrid-core CPUs; dynamical friction; reproducible research.
+
+\section{Introduction}
+Gravitational $N$-body simulation is one of the oldest and most widely used workloads in computational science, and a standard stress test of parallel hardware because the direct force sum is regular, compute-bound and $O(N^2)$, while tree methods trade that regularity for $O(N\log N)$ cost, irregular memory access and a controllable accuracy knob. Production codes such as GADGET-2~\cite{Spr05}, the GPU tree code Bonsai~\cite{Bed12} and the general-purpose REBOUND~\cite{RL12} are highly optimised, but their behaviour on small, heterogeneous machines is rarely documented in a transparent, re-runnable way. Modern laptop CPUs combine fast performance (P) cores and slow efficiency (E) cores, so the usual metrics---speedup and efficiency against a single serial run---are ambiguous: ``one core'' depends on which core the operating system picks, and ``$p$ identical workers'' no longer holds.
+
+\paragraph{The gap.} We could find few studies that (i) validate a tree code against analytic physics \emph{and} an independent code, (ii) report error versus time-to-solution rather than speedup alone, (iii) separate the serial and parallel parts of a tree code, and (iv) do so on a hybrid-core CPU with pinned thread placement and the raw data public.
+
+\paragraph{Contributions.}
+\begin{itemize}
+\item A transparent code (direct serial/OpenMP, Barnes--Hut monopole and quadrupole) with Kepler, timestep and REBOUND validation (Sec.~\ref{sec:val}).
+\item An error-versus-time Pareto analysis of $\theta$ and multipole order up to $N=2.56\times10^5$, and a build/traversal breakdown to $N=10^6$ (Sec.~\ref{sec:perf}).
+\item A parallel tree build, a layout/precision/roofline study of the direct kernel, scaling to $4\times10^6$ particles, and a test of individual timesteps, including the negative results (Secs.~\ref{sec:pbuild}--\ref{sec:block}).
+\item A hybrid-core study with explicit P/E pinning showing that one E-core is $4.1\times$ slower than a P-core, which explains most of the scaling curve, and a comparison of two operating-system power profiles (Sec.~\ref{sec:perf}).
+\item Physics experiments with theory to compare against and with several realisations per case: dynamical friction, relaxation versus $N$, exact-distribution-function equilibria, and a merger parameter sweep with a resolution study (Sec.~\ref{sec:phys}).
+\item A head-to-head timing with REBOUND on identical initial conditions, a ParaView pipeline, lessons learned (including a benchmarking pitfall that inflated our own speedups), and all raw data (Secs.~\ref{sec:disc}, \ref{sec:avail}).
+\end{itemize}
+The physics is the test problem, not the result: the galaxy model is deliberately simple, and we claim nothing new about galaxies.
+
+\section{Related Work}
+\paragraph{Tree and multipole methods.} Barnes and Hut~\cite{BH86} reduced the cost of the force sum to $O(N\log N)$ with an octree and an opening criterion; Hernquist~\cite{Hern87} characterised tree-code performance; the fast multipole method~\cite{GR87} reaches $O(N)$ with higher-order expansions and is the basis of several modern codes. Hashed oct-trees and space-filling-curve orderings enabled the first massively parallel tree codes~\cite{WS93,SW94,Dub96}, and GADGET-2~\cite{Spr05} combines a tree with a particle-mesh solver for cosmological runs. Our code uses the simplest member of this family (monopole/quadrupole, pointer-based tree) so that cost and accuracy are easy to attribute.
+\paragraph{GPU and special-purpose codes.} Direct summation maps well to GPUs~\cite{NHP07}, special-purpose hardware~\cite{Mak04}, and tree codes have been ported entirely to the GPU~\cite{Bed12}. We do not use a GPU (no verified driver was available); our results characterise CPUs only.
+\paragraph{Integration and softening.} Symplectic leapfrog~\cite{Ver67} and its higher-order relatives~\cite{Yos90,HLW06} conserve a shadow Hamiltonian; adaptive high-order integrators such as IAS15~\cite{RS15} reach round-off accuracy for few bodies. Softening length and its optimal choice are discussed in~\cite{Deh01,DR11}.
+\paragraph{Benchmarking and physical validation.} $N$-body codes are usually validated with the Kepler problem, energy conservation, and comparisons with theory such as Chandrasekhar's dynamical friction~\cite{Cha43} and relaxation~\cite{Spi87,BT08}; see also the review of Dehnen and Read~\cite{DR11}. Galaxy encounters were first modelled with restricted $N$-body methods by Toomre and Toomre~\cite{TT72}.
+
+\section{Methods}\label{sec:methods}
+\paragraph{Gravity and softening.} In units with $G=1$ (galaxy~1: mass $M=1$, disk scale length $R_d=1$) the $N$ particles obey $\ddot{\mathbf r}_i=\mathbf a_i$ with the Plummer-softened force
+\begin{equation}
+\mathbf a_i=G\sum_{j\ne i} m_j\,\frac{\mathbf r_j-\mathbf r_i}{\left(|\mathbf r_j-\mathbf r_i|^2+\varepsilon^2\right)^{3/2}},\qquad
+W=-G\sum_{i<j}\frac{m_i m_j}{\sqrt{r_{ij}^2+\varepsilon^2}},\quad \varepsilon=0.05,
+\label{eq:force}
+\end{equation}
+and total energy $E=\tfrac12\sum_i m_iv_i^2+W$. The softened $W$ is the exact potential of this force, so the discrete system is Hamiltonian (App.~\ref{app:soft}). We also monitor $\mathbf P=\sum m_i\mathbf v_i$ and $\mathbf L=\sum m_i\mathbf r_i\times\mathbf v_i$.
+
+\paragraph{Integrator.} Kick--drift--kick leapfrog with fixed step $\Delta t$,
+\begin{equation}
+\mathbf v_{n+\frac12}=\mathbf v_n+\tfrac{\Delta t}{2}\mathbf a(\mathbf r_n),\quad
+\mathbf r_{n+1}=\mathbf r_n+\Delta t\,\mathbf v_{n+\frac12},\quad
+\mathbf v_{n+1}=\mathbf v_{n+\frac12}+\tfrac{\Delta t}{2}\mathbf a(\mathbf r_{n+1}),
+\label{eq:kdk}
+\end{equation}
+is symplectic, time-reversible and second order, with one force evaluation per step (App.~\ref{app:kdk}).
+
+\paragraph{Barnes--Hut with multipoles.} A cell of side $s$ with centre of mass $\mathbf R_c$ and mass $M_c$ at distance $d=|\mathbf R_c-\mathbf r_i|$ is used as a single source if
+\begin{equation}
+s/d<\theta .
+\label{eq:open}
+\end{equation}
+The monopole acceleration is $\mathbf a=-GM_c\,\mathbf d\,(d^2+\varepsilon^2)^{-3/2}$ with $\mathbf d=\mathbf r_i-\mathbf R_c$. The optional quadrupole term uses the second-moment tensor about the centre of mass, $S_{ab}=\sum_k m_k\,\delta x_a\delta x_b$:
+\begin{equation}
+\mathbf a_{\rm quad}=\frac{G}{2}\left[\frac{6\,S\mathbf d+3\,\mathrm{tr}(S)\,\mathbf d}{r^{5}}-\frac{15\,(\mathbf d^{T}S\mathbf d)\,\mathbf d}{r^{7}}\right],\qquad r^2=d^2+\varepsilon^2,
+\label{eq:quad}
+\end{equation}
+derived in App.~\ref{app:quad}. The neglected term is $O((s/d)^{3})$ for the quadrupole and $O((s/d)^2)$ for the monopole, which is why quadrupole moments pay off (Sec.~\ref{sec:perf}). Alg.~\ref{alg:tree} gives the algorithm.
+
+\begin{algorithm}[!ht]
+\caption{Barnes--Hut force evaluation (serial build, parallel traversal)}\label{alg:tree}
+\small
+\begin{algorithmic}[1]
+\Require positions $\mathbf r_i$, masses $m_i$, angle $\theta$, flag \textsc{quad}
+\State bounding cube $\leftarrow$ smallest cube enclosing all $\mathbf r_i$; root $\leftarrow$ empty leaf \Comment{bbox}
+\For{$i=1\dots N$} \Comment{serial insertion}
+  \State descend from the root to the leaf containing $\mathbf r_i$; if the leaf is occupied, split it and push the resident particle one level down, repeating until they separate (or depth cap $48$: aggregate)
+\EndFor
+\For{nodes in reverse creation order} \Comment{children have larger indices than parents}
+  \State add child's $M$, $M\mathbf r$ (and raw second moments $\sum m x_ax_b$ if \textsc{quad}) into the parent
+\EndFor
+\State for every node: $\mathbf R_c\leftarrow M\mathbf r/M$; if \textsc{quad}: $S_{ab}\leftarrow \sum m x_ax_b-M R_aR_b$ \Comment{parallel-axis shift}
+\State \textbf{parallel for} $i=1\dots N$ \textbf{schedule(dynamic,16)} \Comment{traversal}
+\State \hspace{1em} $\mathbf a_i\leftarrow0$; push root on a stack
+\State \hspace{1em} \textbf{while} stack not empty: pop node $c$; skip if empty or $c$ is the leaf holding $i$
+\State \hspace{2em} \textbf{if} $c$ is a leaf \textbf{or} $s_c<\theta\,d_{ic}$ \textbf{then} $\mathbf a_i\mathrel{+}=$ monopole (+ quadrupole, Eq.~\ref{eq:quad}, if \textsc{quad} and $c$ is not a single-particle leaf)
+\State \hspace{2em} \textbf{else} push the non-empty children of $c$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[!ht]
+\caption{Parallel tree build (depth-$D$ skeleton, independent subtrees)}\label{alg:par}
+\small
+\begin{algorithmic}[1]
+\Require as Alg.~\ref{alg:tree}; skeleton depth $D$ ($8^D$ top cells)
+\State \textbf{parallel for} each particle: key $\leftarrow$ index of its depth-$D$ cell (same midpoint tests as the serial descent)
+\State counting-sort the particle indices by key \Comment{$O(N)$, serial}
+\State create the skeleton: internal nodes above depth $D$ and the non-empty depth-$D$ cells \Comment{serial, $\le8^D$ nodes}
+\State \textbf{parallel for} each non-empty top cell, largest first (\textbf{schedule(dynamic,1)}):
+\State \hspace{1em} build its subtree by insertion in a thread-private node array; accumulate and finalise its moments there
+\State \textbf{parallel for} each subtree: copy it into the global node array with index offsets (children keep larger indices than parents)
+\State serial pass over the skeleton nodes: add the subtrees' raw root sums to their parents, then finalise the skeleton moments
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Data layout and parallelisation.} Particle data are stored as structure-of-arrays (separate contiguous, 64-byte-aligned \texttt{double} arrays for $x,y,z,m,\dots$) so that the direct inner loop vectorises (\texttt{omp simd}, AVX2). OpenMP parallelises the outer loop over target particles with \texttt{schedule(dynamic,16)}, which balances load across cores of unequal speed; each particle's sum has the same order as in the serial code, so serial and OpenMP results are bit-identical (maximum position difference $0$ in all benchmarks). The serial and OpenMP paths call the same non-inlined kernel so that the comparison is fair. In the default configuration the tree build is serial and only the traversal is parallel. Thread placement is controlled with \texttt{OMP\_PLACES} and \texttt{OMP\_PROC\_BIND}. The measured effect of the layout and of single precision is in Sec.~\ref{sec:roof}. The default tree build is serial; an optional parallel build (Alg.~\ref{alg:par}, depth $D=4$) is evaluated in Sec.~\ref{sec:pbuild}.
+
+\paragraph{Galaxy model and orbit.} Each galaxy has a central point mass, an exponential disk ($R_{\max}=4R_d$, $\mathrm{sech}^2$ vertical profile) on near-circular orbits with $10\%$ velocity dispersion, and a live Plummer halo whose velocity dispersion comes from the spherical Jeans equation; the two galaxies start on a parabolic ($E=0$) relative orbit with pericentre $r_p$ in the centre-of-mass frame. The sampling formulae are in App.~\ref{app:ic}. This model is approximate and not an exact equilibrium (Sec.~\ref{sec:lim}).
+
+\section{Experimental Setup}\label{sec:setup}
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{lp{0.76\textwidth}}
+\toprule
+CPU & Intel Core Ultra 9 275HX, 8 P-cores (cpus 0--7, up to 5.4\,GHz) + 16 E-cores (cpus 8--23), no SMT \\
+Memory / OS & 32\,GB (30\,GiB usable) / Arch Linux, kernel 7.3.4-zen \\
+Power state & AC powered, governor \texttt{powersave}. Main data: platform profile \texttt{performance}, EPP \texttt{performance} (effective P-core clock under load $5.2$\,GHz, measured with \texttt{perf}). Comparison data: profile \texttt{quiet}, EPP \texttt{power} ($2.7$\,GHz). \\
+Compiler & GCC 16.2.1, C++20, \texttt{-O3 -march=native -fno-math-errno}, no fast-math, OpenMP (libgomp) \\
+Threads & \texttt{OMP\_NUM\_THREADS} set per run; pinning via \texttt{OMP\_PLACES}/\texttt{OMP\_PROC\_BIND=close} in the core-type study; otherwise OS scheduling \\
+Python / reference & Python with NumPy, matplotlib; REBOUND 5.2.3 (no OpenMP in the pip build, so single-threaded) \\
+\bottomrule
+\end{tabular}
+\caption{Hardware and software. The user selected the power profile; the code never changes system settings.}\label{tab:hw}
+\end{table}
+\paragraph{Measurement protocol.} Each timing is the median of $7$--$9$ repeats of a block of force evaluations or steps, after a $2$--$3$\,s warm-up at the same thread count; we report the median and the min--max range. Runs used the encounter initial conditions (default seed) on an otherwise idle machine; pinned runs were done with nothing else running. Time per step includes the integrator update and (for tree runs) the tree build. Speed is also expressed as pair interactions per second, $N(N-1)/t$. Under the low-power profile single-thread timings of the same kernel jumped intermittently between two clock states ($\sim$1.4$\times$ apart; Sec.~\ref{sec:lessons}); we therefore always report ranges, not only minima. Unless stated otherwise, timings are from the \texttt{performance} profile; the whole performance suite was also run under \texttt{quiet} and kept as a second data set.
+
+\section{Validation}\label{sec:val}
+\paragraph{Kepler two-body problem.} For an $e=0.6$ binary (no softening, ten orbits), halving $\Delta t$ reduces both the maximum energy error and the position error after ten periods by a factor $4$ (second order); the maximum $|\Delta E/E|$ falls from $1.0\times10^{-1}$ to $1.1\times10^{-4}$ between $50$ and $1600$ steps per orbit and the ten-orbit position error from $1.4$ to $1.6\times10^{-3}$, while angular momentum stays at round-off ($\sim10^{-15}$) (Fig.~\ref{fig:val}a).
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/validation.pdf}
+\caption{(a) Kepler convergence: errors fall as $\Delta t^2$. (b) Maximum energy error of the encounter initial conditions ($N=1000$, $T=20$) versus timestep.}\label{fig:val}
+\end{figure}
+
+\paragraph{Timestep sensitivity.} For the encounter ($N=1000$, $T=20$, direct) the maximum $|\Delta E/E_0|$ is $8.1\times10^{-3}$, $5.6\times10^{-4}$, $1.4\times10^{-4}$, $4.3\times10^{-5}$, $1.2\times10^{-5}$ for $\Delta t=0.02,\dots,0.00125$ (Fig.~\ref{fig:val}b); the decay is close to $\Delta t^2$ but not smooth because of close passages of the heavy central masses. We use $\Delta t=0.005$ for the encounter.
+
+\paragraph{Independent check with REBOUND.} On identical initial conditions ($N=500$, $\varepsilon=0.05$), REBOUND 5.2.3 direct-summation forces agree with ours to a relative rms difference of $1.3\times10^{-7}$ (limited by the nine-digit text positions exchanged); our $\theta=0.5$ tree forces differ from REBOUND's direct sum by $7.3\times10^{-3}$ rms, similar to REBOUND's own tree ($6.2\times10^{-3}$). After $T=3$, our leapfrog ($\Delta t=5\times10^{-4}$) and REBOUND's IAS15 positions differ by $3.5\times10^{-6}$ rms ($3.4\times10^{-5}$ maximum), with energy errors $-2.1\times10^{-8}$ versus $1.5\times10^{-16}$. This is a short-time check; $N$-body trajectories are chaotic and diverge later.
+
+\input{sec_drift.tex}
+
+\section{Performance}\label{sec:perf}
+\subsection{Direct summation: serial versus OpenMP}
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{rcccc}
+\toprule
+$N$ & serial, ms/step (min--max) & OpenMP 24 thr, ms/step (min--max) & speedup & efficiency \\
+\midrule
+\input{tab_bench.tex}\\
+\bottomrule
+\end{tabular}
+\caption{Direct summation (medians of 9 repeats of 20 steps). The ``serial'' baseline is one unpinned thread, which the OS places on a P-core.}\label{tab:bench}
+\end{table}
+Time per step scales as $N^2$ (Fig.~\ref{fig:bench}c), with a serial P-core sustaining about $1.8\times10^{9}$ pair interactions per second ($N=4000$, $8.7$\,ms/step). The measured speedup of $24$ threads over the serial baseline is $9.2\times$ at $N=8000$ and $8.9\times$ at $N=16000$ (Table~\ref{tab:bench}), but only $5.6\times$ at $N=4000$ where $24$ threads are slower than $16$ ($1.55$ against $1.23$\,ms/step): the work per thread is too small to amortise synchronisation across the slow E-cores. The textbook efficiency ($0.37$ at $N=8000$--$16000$) is low; Sec.~\ref{sec:pin} shows that most of this is the core mix, not poor parallelisation.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/benchmark.pdf}
+\caption{Direct summation, unpinned: (a) speedup and (b) efficiency against threads, (c) time per step with min--max bars.}\label{fig:bench}
+\end{figure}
+
+\subsection{Performance versus efficiency cores}\label{sec:pin}
+We pinned threads to the 8 P-cores, to the 16 E-cores, and to all 24 (\texttt{close} binding, so P-cores fill first), at $N=16000$. A single E-core takes $558$\,ms/step against $135$\,ms/step for a P-core (twice the two-thread P-core time), i.e.\ it is $4.1\times$ slower; at $N=4000$ the per-core measurements are $8.5$\,ms (median of the P-cores, range $7.9$--$10.4$) and $34.9$\,ms (all $16$ E-cores identical to $0.1\%$; App.~\ref{app:percore}). Within a core type the scaling is close to ideal: $8$ P-cores give $18.5$\,ms/step ($7.3\times$ a single P-core, $91\%$, limited by the lower all-core clock) and $16$ E-cores $35.6$\,ms/step ($15.7\times$, $98\%$). Eight P-cores plus sixteen E-cores are therefore worth $8+16/4.1=11.9$ P-core equivalents. All $24$ threads run in $14.7$\,ms/step ($14.0$\,ms unpinned), i.e.\ $9.2$ P-core equivalents ($9.6$ unpinned): $77\%$ of that ceiling and $83\%$ of the sum of the separately measured P-only and E-only rates (Fig.~\ref{fig:pin}c). The remaining loss is plausibly the shared power budget, which lowers clocks when all cores run, and shared memory bandwidth; we did not separate these. Dynamic scheduling is what makes the E-cores useful at all: a static schedule would be limited by the slowest core. We recommend reporting hybrid-CPU speedups in units of a P-core and not as a fraction of the thread count.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/pinning.pdf}
+\caption{Pinned scaling at $N=16000$ (median, min--max): (a) time per step, (b) throughput, (c) speed in units of one P-core with the $8\,\mathrm{P}+16\,\mathrm{E}$ ceiling.}\label{fig:pin}
+\end{figure}
+\paragraph{Sensitivity to the power profile.} The same experiments under the laptop's \texttt{quiet} profile (Table~\ref{tab:profile}) were about $1.6$--$2\times$ slower in absolute terms because the P-core clock was $2.7$ instead of $5.2$\,GHz, yet scaled \emph{better} ($94\%$ of the ceiling) since the low clock is constant and not further reduced under all-core load. Absolute speed and parallel efficiency are therefore different properties; a benchmark paper on a laptop must state the power profile.
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & \texttt{quiet} & \texttt{performance} \\
+\midrule
+effective P-core clock under load (GHz) & 2.7 & 5.2 \\
+1 P-core, $N=4000$ (ms/step) & 15.2 & 8.5 \\
+1 E-core, $N=4000$ (ms/step) & 73.1 & 34.9 \\
+E/P time ratio & 4.8 & 4.1 \\
+24 threads pinned, $N=16000$ (ms/step) & 22.7 & 14.7 \\
+speed in P-core equivalents / ceiling & $10.7/11.3$ & $9.2/11.9$ \\
+fraction of ceiling & 94\% & 77\% \\
+\bottomrule
+\end{tabular}
+\caption{Effect of the OS power profile on the direct solver (medians; P-core reference at $N=16000$: $243$ and $135$\,ms/step).}\label{tab:profile}
+\end{table}
+
+\subsection{Barnes--Hut: accuracy versus time-to-solution}
+Fig.~\ref{fig:pareto} plots the rms relative force error against the time per force evaluation for the monopole and quadrupole trees ($\theta=0.2$--$1.2$, 24 threads) and the exact direct sum, at three problem sizes; Table~\ref{tab:bh} lists representative points. At $N=2.56\times10^5$ and $\theta=0.5$ the monopole tree is $26.8\times$ faster than direct summation ($141$ against $3788$\,ms) with $1.1\%$ rms error, and the quadrupole tree is $22.9\times$ faster with $0.18\%$ error. Quadrupole moments cost $5$--$25\%$ more time at equal $\theta$ ($12$--$17\%$ at $\theta=0.5$) but reduce the error by $5.8$--$7.3\times$ at $\theta=0.5$ and by about $15$--$18\times$ at $\theta=0.3$ (e.g.\ $1.6\times10^{-3}$ against $9.7\times10^{-3}$ at $N=16000$, $\theta=0.5$); consequently the quadrupole curve lies below the monopole curve everywhere that matters: quadrupole at $\theta=0.5$ ($N=2.56\times10^5$: $166$\,ms, $1.8\times10^{-3}$) beats monopole at $\theta=0.3$ ($326$\,ms, $2.8\times10^{-3}$) in both time and error. At $\theta=1$ the quadrupole advantage shrinks ($4.2\times10^{-2}$ against $7.5\times10^{-2}$) because the cells are barely resolved. For small $N$ the tree has little advantage: at $N=16000$ it is only $2.8\times$ ($\theta=0.5$) faster than the vectorised 24-thread direct sum, and at $\theta=0.2$ it is no faster. The break-even is therefore near $N\sim10^4$ for $\sim1\%$ error; direct summation should be preferred below that, or when exact conservation matters.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{figures/pareto.pdf}
+\caption{Pareto plot of rms relative force error against time per force evaluation (24 threads). Points are labelled with $\theta$. The vertical dashed line is the (exact) direct sum.}\label{fig:pareto}
+\end{figure}
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{rccccccc}
+\toprule
+$N$ & tree & $\theta$ & direct (ms) & tree (ms) & speedup & rms force err. & build share \\
+\midrule
+\input{tab_bh.tex}\\
+\bottomrule
+\end{tabular}
+\caption{Barnes--Hut against direct OpenMP summation (24 threads, one force evaluation, median of 7).}\label{tab:bh}
+\end{table}
+
+\subsection{Barnes--Hut cost breakdown and scaling}
+Fig.~\ref{fig:bhb}a splits the time per force evaluation ($\theta=0.5$, monopole, 24 threads) into serial tree insertion, serial moment accumulation and bounding box, and the parallel traversal. Traversal grows as $N\log N$ and dominates at large $N$ ($922$\,ms of $1186$\,ms at $N=10^6$), but the serial tree build is $15$--$44\%$ of the total time on $24$ threads ($22\%$, $262$\,ms, at $N=10^6$), and it is insertion (random-access pointer chasing, $238$\,ms), not the moment pass ($23$\,ms), that costs. In a strong-scaling test at $N=2.56\times10^5$ the traversal speeds up $17.1\times$ on $24$ threads but the total only $12.8\times$ (Fig.~\ref{fig:bhb}b), because the serial build rises from $2\%$ of the one-thread time to $27\%$ of the $24$-thread time (Amdahl). In weak scaling ($N=16000\times$threads) the time grows from $44$\,ms to $230$\,ms, partly through $N\log N$ and partly through the build and the slow E-cores; the weak-scaling efficiency at $24$ threads is $0.19$. A parallel tree build (Morton-order sort with independent subtrees) is the clear next optimisation; we did not implement it.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{figures/bh_breakdown.pdf}
+\caption{Barnes--Hut ($\theta=0.5$, monopole): (a) cost breakdown against $N$ (24 threads), (b) strong scaling at $N=256\,000$, (c) weak scaling with $N=16\,000\times$threads.}\label{fig:bhb}
+\end{figure}
+
+\subsection{Parallel tree build and scaling beyond $10^6$ particles}\label{sec:pbuild}
+The previous section showed that the serial build limits scaling, so we implemented the parallel build of Alg.~\ref{alg:par}. Its forces agree with the serial build to $5\times10^{-16}$ relative (monopole and quadrupole, $N=2\times10^5$), because the tree geometry is identical and only the summation order of the moments differs. On $24$ threads it builds the tree $3.3\times$ faster at $N=10^5$ ($16.6\to5.1$\,ms) and $2.8\times$ at $N=10^6$ ($213\to75$\,ms; Fig.~\ref{fig:pb}a), and the build share of the force evaluation at $N=2.56\times10^5$ falls from $27\%$ to $14\%$. The total time improves where the build matters: $42.1\to33.6$\,ms at $N=10^5$ ($-20\%$) and $129\to113$\,ms at $N=2.56\times10^5$ (Fig.~\ref{fig:pb}b); the weak-scaling efficiency at $24$ threads rises from $0.19$ to $0.21$. Three caveats. (i) On one thread the parallel build is slower ($17.9$ against $11.2$\,ms at $N=10^5$) and below $N\sim3\times10^4$ it is slower overall ($3.5$ against $1.2$\,ms at $N=3000$) because of the extra key, sort and merge passes. (ii) At $N\ge10^6$ the total did \emph{not} improve: the traversal became $6$--$20\%$ slower with the parallel build's node ordering ($928\to1104$\,ms at $N=10^6$), cancelling the saving. We did not find the cause (we suspect cache locality of the node layout). (iii) The depth $D$ was only tried for $D=3,4,5$ at two sizes, with $D=4$--$5$ best.
+
+\paragraph{Beyond $10^6$ particles.} With the monopole tree at $\theta=0.5$ and $24$ threads, one force evaluation takes $3.9$\,s at $N=2\times10^6$ and $11.8$\,s at $N=4\times10^6$ (parallel build: $4.1$ and $11.4$\,s; quadrupole at $2\times10^6$: $4.8$\,s). From $10^6$ to $4\times10^6$ particles the time grows $10\times$ for $4\times$ the particles, i.e.\ faster than $N\log N$ (which predicts $4.4\times$): the cost per particle rises from $1.1$ to $2.9\,\mu$s as the tree outgrows the caches (Fig.~\ref{fig:pb}c).
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{figures/buildscale.pdf}
+\caption{Parallel tree build ($\theta=0.5$, monopole): (a) build time against threads for serial and parallel build; (b) strong scaling of the whole force evaluation at $N=256\,000$; (c) time per force evaluation up to $4\times10^{6}$ particles (24 threads).}\label{fig:pb}
+\end{figure}
+
+\subsection{Memory layout, precision and roofline}\label{sec:roof}
+We compared four versions of the direct kernel on the same data ($N=16000$): array-of-structures (AoS) and structure-of-arrays (SoA) in double precision, SoA in single precision, and a mixed version that does the arithmetic in single precision over blocks of $128$ sources and accumulates the block sums in double (Table~\ref{tab:kern}). GFLOP/s use $20$ flop per pair (sqrt and division counted as one each). The machine peaks were measured with a register-only FMA benchmark: one P-core gives $\pkSixtyFour$\,GFLOP/s (FP64) and $\pkThirtyTwo$\,GFLOP/s (FP32), and a triad gives $\pkBW$\,GB/s of memory bandwidth for one core. SoA is $15\%$ faster than AoS in double precision (39.9 against 34.6\,GFLOP/s on one P-core, $46\%$ of the FP64 peak); single precision is $2.7\times$ faster ($108.6$\,GFLOP/s, $63\%$ of the FP32 peak) at an rms relative force error of $2\times10^{-6}$ against double, far below the tree's $10^{-3}$ truncation error; the mixed version ($96.8$\,GFLOP/s, $9\times10^{-7}$) is $2.4\times$ faster than double and only slightly more accurate than plain single precision. On all $24$ threads the double-precision kernel reaches $368$\,GFLOP/s ($29\%$ of the measured $24$-thread FMA peak of $1284$\,GFLOP/s, reflecting the slow E-cores). In the roofline view (Fig.~\ref{fig:roof}b) the kernel sits at an arithmetic intensity of $\sim6\times10^{3}$\,flop per DRAM byte for $N=16000$, because the source arrays stay in the L2 cache, and thus far to the right of the ridge point ($\sim3$\,flop/byte): it is compute bound, and the relevant ceiling is the FMA peak. It does not reach that peak because every pair needs a square root and a division, which do not run at FMA rate; we did not separate that effect. Single precision would be an attractive option for collisionless galaxy models, but we did not test its effect on long integrations, where round-off in positions and in the energy would need to be checked.
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+variant & ms & GF/s & peak & GF/s (8P) & GF/s (24) & force err. \\
+\midrule
+\input{tab_kernels.tex}\\
+\bottomrule
+\end{tabular}
+\caption{Direct kernel variants at $N=16000$ (medians of 9). ms and GF/s (GFLOP/s) refer to one P-core; ``peak'' is the fraction of the measured FP64 (double) or FP32 (float, mixed) FMA peak of one P-core; the last columns are GFLOP/s on 8 P-cores and 24 threads and the rms relative force error against double.}\label{tab:kern}
+\end{table}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{figures/roofline.pdf}
+\caption{(a) GFLOP/s of the kernel variants for one P-core, eight P-cores and 24 threads; (b) roofline of one P-core with the measured FP64 and FP32 peaks and triad bandwidth; (c) speed relative to the SoA double kernel, with the rms force error against it.}\label{fig:roof}
+\end{figure}
+
+\subsection{Individual (block) timesteps}\label{sec:block}
+A global step must resolve the fastest particles, which here are the disk particles close to the heavy central masses. We implemented hierarchical block timesteps for the direct solver: particle $i$ advances with $\Delta t_i=\Delta t_{\max}/2^{l_i}$, where the level $l_i\le L$ is the smallest with $\Delta t_i\le\eta\sqrt{\varepsilon/|\mathbf a_i|}$; all particles drift every smallest tick, only particles whose step ends receive a new force (summed over all sources), a closing and an opening half-kick, and the energy is evaluated at the synchronisation points. With $L=0$ the scheme reduces to the fixed-step leapfrog. We compared it with fixed steps on the baseline encounter ($N=4000$, $T=60$, direct summation; Table~\ref{tab:block}), counting pair interactions as the machine-independent cost. At the coarse end the scheme works: with $\Delta t_{\max}=0.02$, $L=4$, $\eta=0.1$ the energy error is $7.0\times10^{-4}$ against $1.8\times10^{-2}$ for a fixed step of $0.02$ for only $1.26\times$ the pair interactions (mean level $0.2$: most particles keep the large step). Against the fixed step needed for the same error, however ($\Delta t\approx0.013$ from the $\Delta t^2$ scaling, $\sim7.6\times10^{10}$ pair interactions), the saving is only $1.3\times$, and at higher accuracy there is none: the block runs plateau at $\max|\Delta E/E_0|\approx10^{-3}$ ($\eta=0.05$ and $0.025$, up to $1.7\times10^{11}$ pair interactions) whereas the fixed step of $0.005$ reaches $1.1\times10^{-4}$ for $1.9\times10^{11}$. The plateau is expected because changing the step size breaks the symplectic structure and the force is no longer pairwise reciprocal: momentum conservation is lost too ($|\mathbf P|\sim10^{-3}$ against $10^{-15}$). The wall time per pair interaction is also about $2\times$ worse than for fixed steps ($22.9$\,s for $6.0\times10^{10}$ pairs against $8.8$\,s for $4.8\times10^{10}$), because the small active sets parallelise poorly and every tick drifts all particles. For this model, at this size, block timesteps with our criterion therefore do not pay off; a better criterion (one involving the force derivative) and a tree solver for the active particles are needed to change that, and we did not try either.
+\begin{table}[!ht]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+scheme & $\Delta t_{\max}$ & levels & $\eta$ & $\max|\Delta E/E_0|$ & pair inter.\ ($10^{10}$) & wall (s) \\
+\midrule
+fixed & 0.02 & 0 & -- & $1.8\times10^{-2}$ & 4.8 & 8.8 \\
+fixed & 0.005 & 0 & -- & $1.1\times10^{-4}$ & 19.2 & 33.6 \\
+fixed & 0.00125 & 0 & -- & $6.7\times10^{-6}$ & 76.8 & 134.8 \\
+block & 0.02 & 4 & 0.1 & $7.0\times10^{-4}$ & 6.0 & 22.9 \\
+block & 0.04 & 5 & 0.1 & $4.0\times10^{-3}$ & 4.7 & 20.1 \\
+block & 0.04 & 5 & 0.05 & $1.1\times10^{-3}$ & 8.7 & 38.8 \\
+block & 0.04 & 6 & 0.025 & $9.7\times10^{-4}$ & 17.2 & 73.7 \\
+\bottomrule
+\end{tabular}
+\caption{Fixed and block timesteps (direct summation, $N=4000$, $T=60$, 24 threads, single run each).}\label{tab:block}
+\end{table}
+
+\subsection{Head-to-head with REBOUND}
+On identical initial conditions REBOUND 5.2.3 (leapfrog; its build is single-threaded) takes $5.3$, $21.0$, $82.8$ and $327$\,ms per step at $N=2000$--$16000$ with direct gravity, against our serial $2.1$, $8.7$, $36.4$ and $125$\,ms: ours is $2.4$--$2.6\times$ faster because our inner loop is vectorised. With tree gravity at $\theta=0.5$ REBOUND takes $3.5$, $9.1$, $22.4$ and $54.0$\,ms, against $2.5$, $6.7$, $17.1$ and $49.6$\,ms for our monopole tree on one thread ($1.1$--$1.4\times$ faster) with essentially the same rms force error ($9.7\times10^{-3}$ for both at $N=16000$); on $24$ threads ours takes $4.7$\,ms at $N=16000$. The comparison is not exact: REBOUND's step includes its drift and its tree is dimensioned for periodic or open boxes, and its pip build is not OpenMP-enabled (setting more threads changed nothing), so only the single-thread rows are like-for-like (Fig.~\ref{fig:rb}).
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/rebound_timing.pdf}
+\caption{(a) Time per step for REBOUND and our solvers on identical initial conditions; (b) error--cost trade-off of the two single-thread trees at $N=16000$.}\label{fig:rb}
+\end{figure}
+
+\input{sec_physics.tex}
+
+\section{Visualisation}\label{sec:viz}
+Particle positions, velocities, masses and labels are written as ASCII VTP files with a \texttt{.pvd} time index and rendered offscreen with ParaView's \texttt{pvbatch} at $3840\times2160$ in a \emph{scientific} view (fixed camera, axes, scalar bar) and a \emph{presentation} view (orbiting camera, speed colouring, trails from \texttt{TemporalParticlesToPathlines} over the last nine saved positions); both use the same data. Fig.~\ref{fig:snap} shows snapshots of the $N=20\,000$ production run; the central masses reach a pericentre separation of about $2.6$ near $t\approx25$ and extended tidal streams form by $t=37.5$.
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\textwidth]{figures/snapshots.png}
+\caption{Snapshots at $t=20,\,37.5,\,60$. Top: scientific view (blue: galaxy~1, red: galaxy~2). Bottom: presentation view (speed-coloured with trails; the camera orbits). Rendered at $3840\times2160$, downsampled.}\label{fig:snap}
+\end{figure}
+
+\section{Discussion}\label{sec:disc}
+\paragraph{Which solver, when.} Below $N\sim10^4$, or whenever exact energy and momentum conservation matter, use vectorised direct summation: it is simple, bit-reproducible between serial and parallel runs, and conserves $\mathbf P$ and $\mathbf L$ to round-off. Above that, use a quadrupole tree at $\theta\approx0.5$: it is the best accuracy/cost point we measured ($\sim2\times10^{-3}$ force error, $\sim23\times$ faster than direct at $N=2.6\times10^5$). Smaller $\theta$ is rarely worthwhile; $\theta\ge1$ trades too much accuracy. Quadrupole moments are cheap insurance. For ensembles of independent small runs (Sec.~\ref{sec:sweep}), run several single-process jobs side by side instead of one job on all cores.
+\paragraph{Against REBOUND.} For this workload our code is within a small factor of (and, on a single thread, faster than) REBOUND, which is encouraging but unsurprising: REBOUND is general-purpose, supports far more physics and integrators, and is far better tested. Our advantages are specific to this narrow use (vectorised direct loop, multi-threaded tree traversal).
+\paragraph{Lessons learned.}\label{sec:lessons}
+\begin{enumerate}
+\item \emph{A compiler-induced speedup artefact.} Our first benchmark reported a $31\times$ speedup and an efficiency above one on $24$ threads. The cause was that the compiler vectorised the loop only in the OpenMP path; the serial baseline was scalar. Efficiency above one was the warning sign. The fix is to make both paths call the same non-inlined kernel and to check the compiled code.
+\item \emph{Serial baselines on hybrid CPUs are ambiguous.} The same serial run can land on a P-core or an E-core; the latter is $4.1\times$ slower. Pin threads and report speed in P-core equivalents (Sec.~\ref{sec:pin}).
+\item \emph{Power state matters.} Under the laptop's \texttt{quiet} platform profile a pinned P-core ran at $2.7$\,GHz (not $5.2$\,GHz) and, in some runs, switched between two speeds $\sim1.4\times$ apart (e.g.\ $N=16000$, one thread: $175$ to $243$\,ms/step), which looked like noise from the code. We first suspected memory alignment and added a 64-byte aligned allocator, which did not change this; the \texttt{perf} cycle counter identified the clock. Under the \texttt{performance} profile the same timings were steady (one-thread $N=16000$: $138$--$142$\,ms), the absolute speed $1.6$--$1.75\times$ higher, but the scaling to all cores worse (Table~\ref{tab:profile}). Always record the power profile and report ranges.
+\item \emph{Amdahl shows up early in tree codes.} A serial build that is 2\% of the one-thread time is 27\% at 24 threads.
+\end{enumerate}
+
+\section{Limitations, Conclusions and Future Work}\label{sec:lim}
+\paragraph{Limitations.} Softening biases forces on scales below about $2\varepsilon$; $\sim10^{4}$ particles are far fewer than a real galaxy, so relaxation noise is enhanced (Sec.~\ref{sec:relax}); the galaxy initial conditions are approximate (Jeans-sampled halos in a spherical enclosed-mass approximation) and not exact equilibria---in an isolated test the halo half-mass radius grew from $3.3$ to $3.8$ and the disk $90\%$ radius from $3.0$ to $5.0$ over $T=40$, and exact distribution functions fix this only for single-component spheres (Sec.~\ref{sec:equil}); Barnes--Hut does not conserve energy and momentum exactly, and neither do our block timesteps; timings come from a single laptop (two power profiles; the performance profile is used throughout unless stated); no GPU was used (no verified driver was available, and we did not change the system); the parallel tree build did not help at $N\ge10^6$ for a reason we did not find; and merger outcomes are chaotic, so they are reported as means over three realisations, the resolution study with one realisation per $N$. Energy conservation shows self-consistency of the integration, not accuracy of long-time trajectories of a chaotic system.
+\paragraph{Conclusions.} A compact code can be validated against analytic physics and an independent code, and on a hybrid-core CPU its parallel speed is set mostly by the core mix ($77\%$ of the $8\mathrm{P}+16\mathrm{E}$ ceiling, $94\%$ under a low-power profile); quadrupole moments improve the accuracy--cost Pareto front of Barnes--Hut at essentially no extra cost; and the serial tree build, not the traversal, limits parallel scaling, which a parallel build reduces. The physics tests (Sec.~\ref{sec:phys}) agree with theory: Chandrasekhar's formula with one fitted Coulomb logarithm ($2.0$--$2.25$) reproduces the orbital decay of a satellite ($0.03\,a$ rms), the relaxation rate falls as $N^{-0.93}$ (expected $\sim1/N$), exact-distribution-function spheres stay in equilibrium where Jeans-sampled ones drift, and the merger sweep reproduces the qualitative dependence of tails on spin, mass ratio and pericentre, with outcome scatter between realisations that single runs would hide.
+\paragraph{Future work.} A self-consistent disk--halo equilibrium for the galaxy model; a better timestep criterion and tree forces for the active particles in block timesteps; finding and removing the traversal slowdown of the parallel build at large $N$; testing single precision in long integrations; a distributed-memory (MPI) version and a GPU direct kernel with CPU--GPU crossover curves; and resolution ensembles at each $N$.
+
+\section*{Data and Code Availability}\label{sec:avail}
+Code, configuration files, benchmark CSVs and the report sources are in the private repository \texttt{n-body} (to be made public with a Zenodo DOI on release: [DOI to be assigned]). Large raw data (\texttt{data/}) and image frames are regenerated by the scripts in App.~\ref{app:repro}.
+\section*{Author Contributions (CRediT)}
+[Author]: conceptualisation, software, investigation, formal analysis, visualisation, writing. \textit{(Placeholder: complete before submission.)}
+\section*{Conflicts of Interest, Funding, Acknowledgments}
+Conflicts of interest: none declared. Funding: none. Acknowledgments: [supervisor/institution, to be added]. An AI coding assistant (Claude) was used for code and text drafting; all results were produced by the code in the repository.
+
+\input{refs.tex}
+
+\appendix
+\input{appendix.tex}
+
+\end{document}
