@@ -1,0 +1,21 @@
+{
+  "title": "n-body: direct and Barnes-Hut N-body solvers, with a study of accuracy and parallel scaling",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Konduru, Pardhu Sri Rushi Varma",
+      "orcid": "0009-0005-3251-9944"
+    }
+  ],
+  "description": "<p>A compact C++20/OpenMP N-body code (direct summation and a Barnes-Hut octree with optional quadrupole moments), validated against the Kepler problem and REBOUND, with measured studies of accuracy, parallel scaling on a hybrid performance/efficiency-core CPU, memory layout and precision, a Colab GPU kernel, and physical tests on a two-galaxy encounter. The archive includes the manuscript (LaTeX source and PDF), benchmark data, analysis scripts and a ParaView rendering pipeline.</p>",
+  "keywords": [
+    "N-body simulation",
+    "Barnes-Hut",
+    "high-performance computing",
+    "OpenMP",
+    "hybrid-core CPUs",
+    "reproducible research"
+  ]
+}

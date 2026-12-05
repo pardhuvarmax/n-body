@@ -47,3 +47,8 @@ if all((root / f"data/exp/paperviz/grid_{m}_{i}.png").exists() for i, _ in rows 
             a.text(0.015, 0.93, f"$t={tm:g}$", transform=a.transAxes, color="#dddde8", fontsize=8, va="top")
             if r == 0: a.set_title("scientific view" if c == 0 else "presentation view (speed, trails)", fontsize=8.5, pad=3)
     fg.subplots_adjust(left=0.005, right=0.995, top=0.972, bottom=0.005, wspace=0.015, hspace=0.015); fg.savefig(out / "paraview_grid.png", dpi=200); plt.close(fg); print("paraview_grid.png written")
+    # frames only (no captions, no labels): 6 rows (times) x 2 columns (scientific | presentation), thin black gaps
+    import subprocess
+    fs = [str(root / f"data/exp/paperviz/grid_{m}_{i}.png") for i, _ in rows for m in ("scientific", "presentation")]
+    (root / "docs/images").mkdir(exist_ok=True)
+    subprocess.run(["magick", "montage", *fs, "-tile", "2x6", "-geometry", "+6+6", "-background", "#2a2a38", str(root / "docs/images/paraview/grid_all_frames.png")], check=True); print("docs/images/paraview/grid_all_frames.png written")

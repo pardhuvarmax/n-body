@@ -115,3 +115,6 @@ All numbers are measured (`output/exp/`); power profile `performance` unless sta
   `exp_physics.sh [mode] [seeds]`, `gpu/colab_bench.py` via `colab run`, `exp_analyze.py`, `exp_figures.py`, `latexmk -pdf docs/paper/nbody.tex`.
 * **Remaining caveats**: the Zenodo DOI is a placeholder until a release is made; the disk–halo galaxy model is still not an exact
   equilibrium; no GPU tree code and the GPU is a different machine; no MPI; references were checked against ADS/Crossref/publisher pages.
+
+## License and citation
+MIT (see `LICENSE`) for the code, data and manuscript. Cite with `CITATION.cff` (GitHub's "Cite this repository"); a Zenodo DOI is minted for each GitHub release.

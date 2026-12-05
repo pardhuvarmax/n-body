@@ -4,3 +4,4 @@
   Rebuild: `.venv/bin/python scripts/report_figures.py && (cd docs/paper && latexmk -pdf nbody.tex)`.
   `paper/figures/` and `paper/tab_*.tex` are generated from the recorded CSVs by `scripts/report_figures.py`.
   Section sources: `paper/sec_drift.tex`, `paper/sec_physics.tex`, `paper/sec_resolution.tex`, `paper/appendix.tex`, `paper/refs.tex` (references verified against ADS/Crossref/publisher pages).
+* `images/` – ParaView screenshots and a cover image generated for the study (see its README).
