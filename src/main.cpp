@@ -62,6 +62,7 @@ static MergerParams merger_params(const Config& c) {
   p.rd = c.d("rd", p.rd); p.rmax = c.d("rmax", p.rmax); p.zd = c.d("zd", p.zd); p.sigma_frac = c.d("sigma_frac", p.sigma_frac);
   p.rp = c.d("rp", p.rp); p.d0 = c.d("d0", p.d0);
   p.incl1 = c.d("incl1", p.incl1); p.incl2 = c.d("incl2", p.incl2); p.omega1 = c.d("omega1", p.omega1); p.omega2 = c.d("omega2", p.omega2);
+  p.halo_model = (int)c.i("halo_model", 0);
   p.isolated = c.s("scenario", "merger") == "isolated";  // (also: "plummer", "satellite" handled in run_mode)
   p.seed = (unsigned long long)c.i("seed", 12345);
   return p;
@@ -85,7 +86,7 @@ static int run_mode(const Config& c) {
   const std::string impl = c.s("impl", "omp");
   const Method meth = impl == "seq" ? Method::Seq : impl == "bh" ? Method::BH : Method::Omp;
   const bool omp = meth != Method::Seq;
-  s.theta = c.d("theta", 0.5); s.quad = c.i("quad", 0) != 0; s.par_build = c.i("par_build", 0) != 0; s.build_depth = (int)c.i("build_depth", 3);
+  s.theta = c.d("theta", 0.5); s.quad = c.i("quad", 0) != 0; s.par_build = c.i("par_build", 0) != 0; s.walk_order = c.i("walk_order", 1) != 0; s.build_depth = (int)c.i("build_depth", 3);
   const std::string scen = c.s("scenario", "merger");
   int threads = (int)c.i("threads", 12);
   set_threads(omp ? threads : 1);
@@ -134,6 +135,10 @@ static int run_mode(const Config& c) {
         if (!inner.empty()) de2 /= inner.size();
         const size_t k2 = track2 >= 0 ? (size_t)track2 : 0;
         double l10 = 0, l50 = 0, l90 = 0;
+        if (scen == "isolated") {  // lag10 = disk r50, lag50 = halo r50, lag90 = disk r90 (about the centre of mass)
+          std::vector<double> rd, rh; for (size_t i = 0; i < s.n; ++i) { double r = std::sqrt((s.x[i]-d.cx)*(s.x[i]-d.cx) + (s.y[i]-d.cy)*(s.y[i]-d.cy) + (s.z[i]-d.cz)*(s.z[i]-d.cz)); if (s.comp[i] == 1) rd.push_back(r); else if (s.comp[i] == 2) rh.push_back(r); }
+          std::sort(rd.begin(), rd.end()); std::sort(rh.begin(), rh.end()); if (!rd.empty()) { l10 = rd[rd.size() / 2]; l90 = rd[rd.size() * 9 / 10]; } if (!rh.empty()) l50 = rh[rh.size() / 2];
+        }
         if (scen == "plummer") { std::vector<double> rr(s.n); for (size_t i = 0; i < s.n; ++i) rr[i] = std::sqrt((s.x[i]-d.cx)*(s.x[i]-d.cx) + (s.y[i]-d.cy)*(s.y[i]-d.cy) + (s.z[i]-d.cz)*(s.z[i]-d.cz));
           std::sort(rr.begin(), rr.end()); l10 = rr[s.n / 10]; l50 = rr[s.n / 2]; l90 = rr[s.n * 9 / 10]; }
         char tb[600]; std::snprintf(tb, sizeof tb, "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9e,%zu,%.5g,%.5g,%.5g,%.6g\n", k * dt, s.x[0], s.y[0], s.z[0], s.vx[0], s.vy[0], s.vz[0], s.x[k2], s.y[k2], s.z[k2], de2, inner.size(), l10, l50, l90, -2 * d.ke / d.pe);
@@ -275,22 +280,22 @@ static int bhscale_mode(const Config& c) {
   const auto ns = list(c.s("ns", "1000,4000,16000,64000,256000")), ths = list(c.s("threads", "24"));
   const int reps = (int)c.i("reps", 7);
   std::ofstream csv(c.s("out", "output/bh_scaling.csv"));
-  csv << "n,threads,theta,quad,par_build,reps,total_ms_median,total_ms_min,total_ms_max,bbox_ms,insert_ms,moments_ms,traverse_ms,build_fraction\n";
+  csv << "n,threads,theta,quad,par_build,reps,total_ms_median,total_ms_min,total_ms_max,bbox_ms,insert_ms,moments_ms,traverse_ms,build_fraction,order_ms,walk_order\n";
   for (double nd : ns) {
     MergerParams mp = merger_params(c); mp.n = (size_t)nd;
-    System s; s.eps = c.d("eps", 0.05); s.theta = c.d("theta", 0.5); s.quad = c.i("quad", 0) != 0; s.par_build = c.i("par_build", 0) != 0; s.build_depth = (int)c.i("build_depth", 3); make_merger(s, mp);
+    System s; s.eps = c.d("eps", 0.05); s.theta = c.d("theta", 0.5); s.quad = c.i("quad", 0) != 0; s.par_build = c.i("par_build", 0) != 0; s.walk_order = c.i("walk_order", 1) != 0; s.build_depth = (int)c.i("build_depth", 3); make_merger(s, mp);
     for (double th : ths) {
       set_threads((int)th);
       { auto a0 = Clock::now(); while (secs(a0, Clock::now()) < c.d("warmup_s", 2.0)) accel_bh(s); }
-      std::vector<double> t, b0, b1, b2, b3;
+      std::vector<double> t, b0, b1, b2, b3, b4;
       for (int r = -1; r < reps; ++r) {  // r=-1: warm-up
         auto a = Clock::now(); accel_bh(s); double e = secs(a, Clock::now());
         if (r < 0) continue;
-        t.push_back(e); b0.push_back(bh_times.bbox); b1.push_back(bh_times.insert); b2.push_back(bh_times.moments); b3.push_back(bh_times.traverse);
+        t.push_back(e); b0.push_back(bh_times.bbox); b1.push_back(bh_times.insert); b2.push_back(bh_times.moments); b3.push_back(bh_times.traverse); b4.push_back(bh_times.order);
       }
       double med = median(t), build = median(b0) + median(b1) + median(b2);
-      char b[512]; std::snprintf(b, sizeof b, "%zu,%d,%g,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f\n", s.n, (int)th, s.theta, (int)s.quad, (int)s.par_build, reps, 1e3 * med, 1e3 * *std::min_element(t.begin(), t.end()),
-                    1e3 * *std::max_element(t.begin(), t.end()), 1e3 * median(b0), 1e3 * median(b1), 1e3 * median(b2), 1e3 * median(b3), build / (build + median(b3)));
+      char b[512]; std::snprintf(b, sizeof b, "%zu,%d,%g,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f,%.3f,%d\n", s.n, (int)th, s.theta, (int)s.quad, (int)s.par_build, reps, 1e3 * med, 1e3 * *std::min_element(t.begin(), t.end()),
+                    1e3 * *std::max_element(t.begin(), t.end()), 1e3 * median(b0), 1e3 * median(b1), 1e3 * median(b2), 1e3 * median(b3), build / (build + median(b3)), 1e3 * median(b4), (int)s.walk_order);
       csv << b << std::flush; std::fputs(b, stdout);
     }
   }
@@ -343,6 +348,8 @@ static int bhcheck_mode(const Config& c) {
   s.par_build = true; accel_bh(s); auto tpar = bh_times;
   double mx = 0, ms = 0;
   for (size_t i = 0; i < s.n; ++i) { double a = std::sqrt(ax[i]*ax[i] + ay[i]*ay[i] + az[i]*az[i]), d = std::sqrt((s.ax[i]-ax[i])*(s.ax[i]-ax[i]) + (s.ay[i]-ay[i])*(s.ay[i]-ay[i]) + (s.az[i]-az[i])*(s.az[i]-az[i])) / a; mx = std::max(mx, d); ms += d * d; }
+  s.par_build = false; s.walk_order = true; accel_bh(s); double mw = 0; for (size_t i = 0; i < s.n; ++i) mw = std::max({mw, std::fabs(s.ax[i]-ax[i]), std::fabs(s.ay[i]-ay[i]), std::fabs(s.az[i]-az[i])});
+  std::printf("walk_order on/off: max absolute force difference %.3e (identical if 0)\n", mw);
   std::printf("N=%zu quad=%d depth=%d: serial-vs-parallel build force difference: max %.3e rms %.3e\nserial build ms: bbox %.2f insert %.2f moments %.2f | parallel: bbox %.2f build %.2f skeleton-moments %.2f\n", s.n, (int)s.quad, s.build_depth, mx, std::sqrt(ms / s.n),
               1e3 * tser.bbox, 1e3 * tser.insert, 1e3 * tser.moments, 1e3 * tpar.bbox, 1e3 * tpar.insert, 1e3 * tpar.moments);
   return mx < 1e-10 ? 0 : 2;
@@ -360,6 +367,7 @@ int main(int argc, char** argv) {
     if (mode == "bhcheck") return bhcheck_mode(c);
     if (mode == "block") return block_mode(c);
     if (mode == "kernels") return kernels_mode(c);
+    if (mode == "precision") return precision_mode(c);
     std::fprintf(stderr, "unknown mode %s\n", mode.c_str()); return 1;
   } catch (std::exception& e) { std::fprintf(stderr, "error: %s\n", e.what()); return 1; }
 }

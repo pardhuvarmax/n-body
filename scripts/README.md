@@ -12,3 +12,4 @@ Run from the repo root after building (`cmake -S . -B build -DCMAKE_CXX_COMPILER
 * `exp_figures.py` – performance figures and LaTeX tables for the report.
 * `exp_perf2.sh` – parallel tree build vs threads, scaling to 4·10⁶ particles, kernel layout/precision + FMA/triad peaks (idle machine).
 * `exp_block.sh` – individual (block) timesteps vs fixed global step.
+* `exp_perf3.sh` – Barnes–Hut suite re-run with the tree-order walk (before-results kept in `output/exp/prewalk/`).

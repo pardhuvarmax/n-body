@@ -5,7 +5,7 @@
 #   df     [seeds]: dynamical friction on a heavy satellite vs. Chandrasekhar
 #   sweep  [seeds]: merger parameter sweep (spin orientation, mass ratio, pericentre), 10 runs per seed, 6 concurrent x 4 threads
 #   single        : one sweep run alone on 24 threads (ensemble-vs-single-job comparison)
-#   resolution    : the pro-pro q=1 merger at N = 4000 ... 64000
+#   resolution [seeds] : the pro-pro q=1 merger at N = 4000 ... 64000 (default seed 12345 only)
 set -euo pipefail; cd "$(dirname "$0")/.."
 X=./build/nbody; D=data/exp; mkdir -p $D output/exp
 what=${1:-all}; shift || true
@@ -73,5 +73,5 @@ if [[ $what == all || $what == single ]]; then
   t0=$(date +%s); run_one spin_pp:1.0:0:0:4 12345 24 8000 | tail -1; echo "single job, 24 threads, spin_pp N=8000: $(( $(date +%s) - t0 )) s" | tee -a output/exp/sweep_wall.txt
 fi
 if [[ $what == all || $what == resolution ]]; then
-  for n in 4000 16000 32000 64000; do run_one spin_pp:1.0:0:0:4 12345 24 $n; done
+  for seed in ${@:-12345}; do for n in 4000 16000 32000 64000; do run_one spin_pp:1.0:0:0:4 $seed 24 $n; done; done
 fi

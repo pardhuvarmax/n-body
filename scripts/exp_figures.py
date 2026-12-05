@@ -61,8 +61,8 @@ q0 = rd(O / "bh_scaling_n_q0.csv"); q1 = rd(O / "bh_scaling_n_q1.csv"); st = rd(
 fg, ax = plt.subplots(1, 3, figsize=(7.2, 2.5)); n_ = f(q0, "n"); bb = f(q0, "bbox_ms"); ins = f(q0, "insert_ms"); mo = f(q0, "moments_ms"); tr = f(q0, "traverse_ms")
 ax[0].stackplot(n_, ins, mo + bb, tr, labels=["tree insertion (serial)", "moments + bbox (serial)", "traversal (parallel, 24 thr)"], colors=["C3", "C1", "C0"], alpha=.85)
 ax[0].set(xscale="log", yscale="log", xlabel="$N$", ylabel="ms per force evaluation", title="(a) cost breakdown, $\\theta$=0.5"); ax[0].legend(fontsize=5.5, loc="upper left")
-tot = ins + mo + bb + tr; ax[0].cla(); ax[0].loglog(n_, ins, "o-", ms=3, lw=.9, color="C3", label="tree insertion (serial)"); ax[0].loglog(n_, mo + bb, "^-", ms=3, lw=.9, color="C1", label="moments + bounding box (serial)")
-ax[0].loglog(n_, tr, "s-", ms=3, lw=.9, color="C0", label="traversal (24 thr)"); ax[0].loglog(n_, tot, "k-", lw=.9, label="total")
+tot = ins + mo + bb + tr + f(q0, "order_ms"); ax[0].cla(); ax[0].loglog(n_, ins, "o-", ms=3, lw=.9, color="C3", label="tree insertion (serial)"); ax[0].loglog(n_, mo + bb, "^-", ms=3, lw=.9, color="C1", label="moments + bounding box (serial)")
+ax[0].loglog(n_, tr, "s-", ms=3, lw=.9, color="C0", label="traversal (24 thr)"); ax[0].loglog(n_, f(q0, "order_ms"), "v-", ms=3, lw=.9, color="C4", label="tree-order list (serial)"); ax[0].loglog(n_, tot, "k-", lw=.9, label="total")
 ax[0].set(xlabel="$N$", ylabel="ms per force evaluation", title="(a) breakdown, $\\theta$=0.5"); ax[0].legend(fontsize=5.5)
 th = f(st, "threads"); t1 = f(st, "total_ms_median")[0]; ax[1].plot(th, t1 / f(st, "total_ms_median"), "o-", ms=3, lw=.9, label="total"); ax[1].plot(th, f(st, "traverse_ms")[0] / f(st, "traverse_ms"), "s-", ms=3, lw=.9, label="traversal only")
 ax[1].plot([1, 24], [1, 24], "k:", lw=.8, label="ideal"); ax[1].set(xlabel="threads", ylabel="speedup", title="(b) strong scaling, $N$=256000"); ax[1].legend(fontsize=6)
@@ -100,14 +100,14 @@ for n in bn:
 pc = rd(O / "per_core.csv"); cells = []
 for r in pc: cells.append(f"{r['cpu']} ({'P' if int(r['cpu']) < 8 else 'E'}): {float(r['ms_per_step_median']):.1f}")
 rows = [" & ".join(cells[i:i + 6]) for i in range(0, 24, 6)]
-(rep / "tab_percore.tex").write_text("\\begin{table}[!ht]\n\\centering\\footnotesize\n\\begin{tabular}{llllll}\n\\toprule\n" + " \\\\\n".join(rows) + " \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Single-thread time per step (ms, median of 5; performance profile) at $N=4000$ with the thread pinned to each core in turn: cpu index (core type): ms/step.}\n\\end{table}\n")
+(rep / "tab_percore.tex").write_text("\\begin{table}[H]\n\\centering\\footnotesize\n\\begin{tabular}{llllll}\n\\toprule\n" + " \\\\\n".join(rows) + " \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Single-thread time per step (ms, median of 5; performance profile) at $N=4000$ with the thread pinned to each core in turn: cpu index (core type): ms/step.}\n\\end{table}\n")
 try:
     R = rd(O / "rebound_timing.csv"); OB = rd(O / "ours_bh_vs_rebound.csv"); rows = []
     for n in (2000, 4000, 8000, 16000):
         g = lambda impl, th=None: next(r for r in R if int(r["n"]) == n and r["impl"] == impl and (th is None or abs(float(r["theta"] or 0) - th) < 1e-9) and r["threads"] == "1")
         sq = next(r for r in b if int(r["n"]) == n and r["impl"] == "seq"); o1 = next(r for r in OB if int(r["n"]) == n and r["threads"] == "1"); o24 = next(r for r in OB if int(r["n"]) == n and r["threads"] == "24")
         rows.append(f"{n} & {float(g('basic')['ms_per_step_median']):.1f} & {float(sq['ms_per_step_median']):.1f} & {float(g('tree', .5)['ms_per_step_median']):.1f} & {float(o1['total_ms_median']):.1f} & {float(o24['total_ms_median']):.1f} ")
-    (rep / "tab_rebound.tex").write_text("\\begin{table}[!ht]\n\\centering\\small\n\\begin{tabular}{rccccc}\n\\toprule\n$N$ & REBOUND direct & ours serial & REBOUND tree & ours BH 1 thr & ours BH 24 thr \\\\\n\\midrule\n" + " \\\\\n".join(rows) + " \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Time per step (ms, medians) on identical initial conditions; $\\theta=0.5$, monopole.}\n\\end{table}\n")
+    (rep / "tab_rebound.tex").write_text("\\begin{table}[H]\n\\centering\\small\n\\begin{tabular}{rccccc}\n\\toprule\n$N$ & REBOUND direct & ours serial & REBOUND tree & ours BH 1 thr & ours BH 24 thr \\\\\n\\midrule\n" + " \\\\\n".join(rows) + " \\\\\n\\bottomrule\n\\end{tabular}\n\\caption{Time per step (ms, medians) on identical initial conditions; $\\theta=0.5$, monopole.}\n\\end{table}\n")
 except Exception as e: print("rebound table skipped", e)
 
 # 8. parallel tree build: build time vs threads, strong scaling, time vs N up to 4e6
@@ -155,3 +155,41 @@ try:
     (rep / "tab_kernels.tex").write_text(" \\\\\n".join(rows) + "\n")
     (rep / "kernel_peaks.tex").write_text(f"\\newcommand{{\\pkSixtyFour}}{{{p64:.0f}}}\\newcommand{{\\pkThirtyTwo}}{{{p32:.0f}}}\\newcommand{{\\pkBW}}{{{bw:.0f}}}\n")
 except (FileNotFoundError, StopIteration) as e: print("skip kernels", e)
+
+# 10. GPU (Colab T4) vs CPU throughput
+try:
+    G = rd(O / "gpu_t4_colab.csv"); g64 = [r for r in G if r["variant"] == "gpu_fp64"]; g32 = [r for r in G if r["variant"] == "gpu_fp32"]
+    cpu = [(float(r["n"]), float(r["gpairs_per_s"])) for r in b if r["impl"] == "omp" and r["threads"] == "24"]
+    bh = rd(out / "barneshut.csv"); seen = {}
+    for r in bh: seen[int(r["n"])] = float(r["t_direct_ms"])
+    cpu += [(n, n * n / (ms * 1e-3) / 1e9) for n, ms in sorted(seen.items()) if n >= 64000]
+    fg, ax = plt.subplots(1, 2, figsize=(7.2, 2.5))
+    ax[0].loglog(f(g64, "n"), f(g64, "gpairs_per_s"), "o-", ms=3, lw=.9, label="T4 GPU, FP64"); ax[0].loglog(f(g32, "n"), f(g32, "gpairs_per_s"), "s-", ms=3, lw=.9, label="T4 GPU, FP32")
+    ax[0].loglog([c[0] for c in cpu], [c[1] for c in cpu], "^-", ms=3, lw=.9, color="C3", label="laptop CPU, 24 thr, FP64")
+    k = {r["variant"]: r for r in K["24"] if r["kind"] == "kernel" and int(r["n"]) == 16000}
+    ax[0].plot([16000], [float(k["SoA_float"]["gpairs_per_s"])], "v", color="C4", ms=5, label="laptop CPU, 24 thr, FP32 (N=16000)")
+    ax[0].set(xlabel="$N$", ylabel="Gpair interactions / s", title="(a) direct-summation throughput"); ax[0].legend(fontsize=5.5)
+    cx = dict(cpu); ns = [int(r["n"]) for r in g32 if int(r["n"]) in cx]
+    ax[1].semilogx(ns, [float(next(r for r in g32 if int(r["n"]) == n)["gpairs_per_s"]) / cx[n] for n in ns], "s-", ms=3, lw=.9, label="GPU FP32 / CPU FP64")
+    ax[1].semilogx(ns, [float(next(r for r in g64 if int(r["n"]) == n)["gpairs_per_s"]) / cx[n] for n in ns], "o-", ms=3, lw=.9, label="GPU FP64 / CPU FP64"); ax[1].axhline(1, color="k", ls=":", lw=.8)
+    ax[1].set(xlabel="$N$", ylabel="GPU throughput / CPU throughput", yscale="log", title="(b) crossover (same $N$)"); ax[1].legend(fontsize=6)
+    fg.tight_layout(); fg.savefig(fig / "gpu_crossover.pdf"); plt.close(fg)
+    ns_all = sorted({int(r["n"]) for r in G}); rows = []
+    for n in ns_all:
+        a = next(r for r in g64 if int(r["n"]) == n); c = next(r for r in g32 if int(r["n"]) == n)
+        cpu_ms = f"{n * n / cx[n] / 1e9 * 1e3:.2f}" if n in cx else "--"
+        rows.append(f"{n} & {float(a['ms_median']):.2f} & {float(c['ms_median']):.3f} & {cpu_ms} & {float(a['gpairs_per_s']):.1f} & {float(c['gpairs_per_s']):.0f} ")
+    (rep / "tab_gpu.tex").write_text(" \\\\\n".join(rows) + "\n"); print("gpu figure ok", sorted(cx)[:8])
+except (FileNotFoundError, StopIteration, NameError) as e: print("skip gpu", e)
+
+# 11. precision study
+try:
+    P_ = np.genfromtxt(O / "precision.csv", delimiter=",", names=True); fg, ax = plt.subplots(1, 3, figsize=(7.2, 2.4)); t_ = P_["time"]
+    for k, lab, ls in (("double", "double", "-"), ("mixed", "mixed (float forces)", "--"), ("float", "float", ":")): ax[0].semilogy(t_[1:], np.abs(P_["dE_" + k])[1:] + 1e-12, ls, lw=1, label=lab)
+    ax[0].set(xlabel="$t$", ylabel="$|E-E_0|/|E_0|$", title="(a) energy error"); ax[0].legend(fontsize=6)
+    for k, lab, ls in (("double", "double", "-"), ("mixed", "mixed", "--"), ("float", "float", ":")): ax[1].plot(t_, P_["sep_" + k], ls, lw=1, label=lab)
+    ax[1].set(xlabel="$t$", ylabel="separation of central masses", title="(b) bulk observable"); ax[1].legend(fontsize=6)
+    ax[2].semilogy(t_[1:], P_["pos_rms_diff_mixed_vs_double"][1:], "--", lw=1, label="mixed vs double"); ax[2].semilogy(t_[1:], P_["pos_rms_diff_float_vs_double"][1:], ":", lw=1, label="float vs double"); ax[2].axhline(0.1, color="gray", lw=.6)
+    ax[2].set(xlabel="$t$", ylabel="rms position difference", title="(c) trajectory divergence"); ax[2].legend(fontsize=6)
+    fg.tight_layout(); fg.savefig(fig / "precision.pdf"); plt.close(fg)
+except FileNotFoundError as e: print("skip precision", e)

@@ -1,0 +1,6 @@
+$ nvidia-smi --query-gpu=name,driver_version,compute_cap,memory.total --format=csv
+name, driver_version, compute_cap, memory.total [MiB]
+Tesla T4, 580.82.07, 7.5, 15360 MiB
+nvcc: NVIDIA (R) Cuda compiler driver
+Cuda compilation tools, release 13.0, V13.0.88
+DEVICE Tesla T4, compute capability 7.5, 40 SMs, 1590 MHz, mem 15.6 GB, CUDA runtime 13000, driver 13000

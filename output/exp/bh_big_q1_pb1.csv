@@ -1,2 +1,2 @@
-n,threads,theta,quad,par_build,reps,total_ms_median,total_ms_min,total_ms_max,bbox_ms,insert_ms,moments_ms,traverse_ms,build_fraction
-2000000,24,0.5,1,1,3,4813.447,4811.567,4819.730,2.813,185.786,1.306,4626.612,0.0394
+n,threads,theta,quad,par_build,reps,total_ms_median,total_ms_min,total_ms_max,bbox_ms,insert_ms,moments_ms,traverse_ms,build_fraction,order_ms,walk_order
+2000000,24,0.5,1,1,3,1110.967,1106.876,1115.176,2.650,184.619,1.323,843.681,0.1827,77.514,1

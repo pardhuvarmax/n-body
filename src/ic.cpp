@@ -16,7 +16,7 @@ double sample_radius(double u, double rd, double rmax) {
   return 0.5 * (lo + hi) * rd;
 }
 
-struct Gal { double M, bf, hf, ha, rd, rmax, zd, sig, incl, omega; };
+struct Gal { double M, bf, hf, ha, rd, rmax, zd, sig, incl, omega; int hmodel = 0; };
 
 // Fills particles [k0, k0+np): 1 central "bulge" point mass, nd disk particles, nh halo particles.
 // Disk and halo particles have (approximately) equal mass.
@@ -32,7 +32,18 @@ void add_galaxy(System& s, size_t k0, size_t np, const Gal& g, int id, Rng& rng,
   const double rtrunc = g.ha / std::sqrt(std::pow(umax, -2.0 / 3) - 1);
   auto Fdisk = [&](double R) { double x = std::min(R, g.rmax) / g.rd; double xm = g.rmax / g.rd;
     return (1 - (1 + x) * std::exp(-x)) / (1 - (1 + xm) * std::exp(-xm)); };
-  auto Mhalo_enc = [&](double r) { return r >= rtrunc ? mhalo : mhalo * (r * r * r / std::pow(r * r + g.ha * g.ha, 1.5)) / umax; };
+  // Eddington halo (hmodel 1): tapered Plummer density tabulated on a log grid; its enclosed mass is used consistently for the disk and the halo velocities.
+  const int HK = 900; const double hrmin = 0.01, hrmaxg = 80.0 * g.ha, hrt = 4.0 * g.ha; std::vector<double> hrg, hrho, hMh;
+  if (g.hmodel == 1 && g.hf > 0) {
+    hrg.resize(HK); hrho.resize(HK); hMh.resize(HK);
+    for (int k = 0; k < HK; ++k) { hrg[k] = hrmin * std::pow(hrmaxg / hrmin, (double)k / (HK - 1)); double q = hrg[k] / hrt; hrho[k] = std::pow(1 + hrg[k] * hrg[k] / (g.ha * g.ha), -2.5) / (1.0 + q * q * q * q); }
+    hMh[0] = 4 * PI * hrho[0] * std::pow(hrg[0], 3) / 3;
+    for (int k = 1; k < HK; ++k) hMh[k] = hMh[k - 1] + 0.5 * 4 * PI * (hrho[k] * hrg[k] * hrg[k] + hrho[k - 1] * hrg[k - 1] * hrg[k - 1]) * (hrg[k] - hrg[k - 1]);
+    const double cn = mhalo / hMh[HK - 1]; for (int k = 0; k < HK; ++k) { hMh[k] *= cn; hrho[k] *= cn; }
+  }
+  auto Mhalo_enc = [&](double r) {
+    if (!hrg.empty()) { if (r <= hrg[0]) return hMh[0] * std::pow(r / hrg[0], 3); if (r >= hrg[HK - 1]) return hMh[HK - 1]; int lo = (int)(std::upper_bound(hrg.begin(), hrg.end(), r) - hrg.begin()) - 1; double w = (r - hrg[lo]) / (hrg[lo + 1] - hrg[lo]); return hMh[lo] * (1 - w) + hMh[lo + 1] * w; }
+    return r >= rtrunc ? mhalo : mhalo * (r * r * r / std::pow(r * r + g.ha * g.ha, 1.5)) / umax; };
   // total enclosed mass (disk treated as spherical for this purpose): used for disk v_c and halo Jeans dispersion
   auto Menc = [&](double r) { return mc + mdisk * Fdisk(r) + Mhalo_enc(r); };
 
@@ -65,7 +76,36 @@ void add_galaxy(System& s, size_t k0, size_t np, const Gal& g, int id, Rng& rng,
     double c = std::cos(phi[i]), sn = std::sin(phi[i]);
     put(k0 + 1 + i, 1, md, R[i] * c, R[i] * sn, zz[i], vR * c - vt * sn, vR * sn + vt * c, vz);
   }
-  if (nh) {
+  if (nh && g.hmodel == 1) {
+    // Eddington inversion: isotropic DF of the (smoothly tapered) Plummer halo in the total potential of bulge + disk + halo (all spherically averaged).
+    const int K = HK; std::vector<double> rg = hrg, rho = hrho, Mh = hMh, Mt(K), Psi(K);
+    for (int k = 0; k < K; ++k) Mt[k] = mc + mdisk * Fdisk(rg[k]) + Mh[k];
+    Psi[K - 1] = s.G * Mt[K - 1] / rg[K - 1];
+    for (int k = K - 2; k >= 0; --k) Psi[k] = Psi[k + 1] + 0.5 * (s.G * Mt[k] / (rg[k] * rg[k]) + s.G * Mt[k + 1] / (rg[k + 1] * rg[k + 1])) * (rg[k + 1] - rg[k]);
+    // Psi decreases outwards (index k increasing): build ascending arrays for interpolation
+    std::vector<double> Pa(K), Ra(K), drho(K);
+    for (int k = 0; k < K; ++k) { Pa[k] = Psi[K - 1 - k]; Ra[k] = rho[K - 1 - k]; }
+    for (int k = 0; k < K; ++k) { int a = std::max(0, k - 1), b = std::min(K - 1, k + 1); drho[k] = (Ra[b] - Ra[a]) / (Pa[b] - Pa[a]); }  // d rho / d Psi at the grid points
+    auto interp = [&](const std::vector<double>& Y, double x) { if (x <= Pa[0]) return Y[0]; if (x >= Pa[K - 1]) return Y[K - 1]; int lo = (int)(std::upper_bound(Pa.begin(), Pa.end(), x) - Pa.begin()) - 1; double w = (x - Pa[lo]) / (Pa[lo + 1] - Pa[lo]); return Y[lo] * (1 - w) + Y[lo + 1] * w; };
+    const int NE = 700; std::vector<double> eps_(NE), gE(NE), fE(NE);  // epsilon grid, g(eps) and f(eps)
+    for (int k = 0; k < NE; ++k) eps_[k] = Pa[0] + (Pa[K - 1] - Pa[0]) * std::pow((double)(k + 1) / NE, 3.0);
+    for (int k = 0; k < NE; ++k) { double e = eps_[k], sum = 0; const int NT = 96;
+      for (int j = 0; j < NT; ++j) { double th = (j + 0.5) / NT * PI / 2, st = std::sin(th); double psi = Pa[0] + (e - Pa[0]) * st * st; sum += interp(drho, psi) * 2 * std::sqrt(e - Pa[0]) * st; }
+      gE[k] = sum * (PI / 2 / NT); }
+    for (int k = 0; k < NE; ++k) { int a = std::max(0, k - 1), b = std::min(NE - 1, k + 1); fE[k] = std::max(0.0, (gE[b] - gE[a]) / (eps_[b] - eps_[a]) / (std::sqrt(8.0) * PI * PI)); }
+    auto fof = [&](double e) { if (e <= eps_[0] || e >= eps_[NE - 1]) return e <= eps_[0] ? 0.0 : fE[NE - 1]; int lo = (int)(std::upper_bound(eps_.begin(), eps_.end(), e) - eps_.begin()) - 1; double w = (e - eps_[lo]) / (eps_[lo + 1] - eps_[lo]); return fE[lo] * (1 - w) + fE[lo + 1] * w; };
+    for (size_t i = 0; i < nh; ++i) {
+      double u = 0.999 * U(rng) * Mh[K - 1] / mhalo; int lo = (int)(std::lower_bound(Mh.begin(), Mh.end(), u * mhalo) - Mh.begin()); lo = std::clamp(lo, 1, K - 1);
+      double w = (u * mhalo - Mh[lo - 1]) / std::max(Mh[lo] - Mh[lo - 1], 1e-300); double r = rg[lo - 1] * std::pow(rg[lo] / rg[lo - 1], std::clamp(w, 0.0, 1.0));
+      double psi = [&] { int l2 = (int)(std::lower_bound(rg.begin(), rg.end(), r) - rg.begin()); l2 = std::clamp(l2, 1, K - 1); double w2 = (std::log(r) - std::log(rg[l2 - 1])) / (std::log(rg[l2]) - std::log(rg[l2 - 1])); return Psi[l2 - 1] * (1 - w2) + Psi[l2] * w2; }();
+      const double vesc = std::sqrt(2 * psi); double fmax = 0;
+      for (int j = 1; j < 200; ++j) { double x = (double)j / 200; x = x * x; double v = x * vesc; fmax = std::max(fmax, v * v * fof(psi - 0.5 * v * v)); }
+      fmax *= 1.2; double x, v; int tries = 0;
+      do { x = U(rng); v = x * vesc; ++tries; } while (U(rng) * fmax > v * v * fof(psi - 0.5 * v * v) && tries < 2000);
+      double z = 2 * U(rng) - 1, ph = 2 * PI * U(rng), q = std::sqrt(1 - z * z), z2 = 2 * U(rng) - 1, ph2 = 2 * PI * U(rng), q2 = std::sqrt(1 - z2 * z2);
+      put(k0 + 1 + nd + i, 2, mh, r * q * std::cos(ph), r * q * std::sin(ph), r * z, v * q2 * std::cos(ph2), v * q2 * std::sin(ph2), v * z2);
+    }
+  } else if (nh) {
     // Isotropic Jeans dispersion: sigma^2(r) = (1/rho) int_r^rtrunc rho G M(<r')/r'^2 dr', Plummer rho ~ (1+r^2/a^2)^(-5/2).
     const int K = 600; const double rmin = 0.02;
     std::vector<double> rg(K), sg2(K, 0.0);
@@ -106,8 +146,8 @@ void make_merger(System& s, const MergerParams& p) {
   Rng rng(p.seed);
   s.resize(p.n);
   double M1 = 1.0, M2 = p.mass_ratio;
-  Gal g1{M1, p.bulge_frac, p.halo_frac, p.halo_a * p.rd, p.rd, p.rmax, p.zd, p.sigma_frac, p.incl1, p.omega1};
-  Gal g2{M2, p.bulge_frac, p.halo_frac, p.halo_a * p.rd * std::sqrt(M2), p.rd * std::sqrt(M2), p.rmax * std::sqrt(M2), p.zd, p.sigma_frac, p.incl2, p.omega2};
+  Gal g1{M1, p.bulge_frac, p.halo_frac, p.halo_a * p.rd, p.rd, p.rmax, p.zd, p.sigma_frac, p.incl1, p.omega1, p.halo_model};
+  Gal g2{M2, p.bulge_frac, p.halo_frac, p.halo_a * p.rd * std::sqrt(M2), p.rd * std::sqrt(M2), p.rmax * std::sqrt(M2), p.zd, p.sigma_frac, p.incl2, p.omega2, p.halo_model};
   const double zero[3] = {0, 0, 0};
   if (p.isolated) {
     add_galaxy(s, 0, p.n, g1, 0, rng, zero, zero);

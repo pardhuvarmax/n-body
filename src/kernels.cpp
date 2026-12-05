@@ -136,3 +136,63 @@ int kernels_mode(const Config& c) {
   }
   return 0;
 }
+
+// ---- precision study: the same encounter integrated in double, "mixed" (double state, float forces) and all-float ------------------------
+static void energy_p(const double* x, const double* y, const double* z, const double* vx, const double* vy, const double* vz, const double* m, long n, double eps,
+                     double& E, double& P, double& sepx) {
+  double ke = 0, pe = 0, px = 0, py = 0, pz = 0; const double e2 = eps * eps; (void)sepx;
+#pragma omp parallel for reduction(+ : ke, pe, px, py, pz) schedule(dynamic, 16)
+  for (long i = 0; i < n; ++i) {
+    ke += 0.5 * m[i] * (vx[i]*vx[i] + vy[i]*vy[i] + vz[i]*vz[i]); px += m[i] * vx[i]; py += m[i] * vy[i]; pz += m[i] * vz[i];
+    double s = 0; for (long j = i + 1; j < n; ++j) { double dx = x[j]-x[i], dy = y[j]-y[i], dz = z[j]-z[i]; s += m[j] / std::sqrt(dx*dx + dy*dy + dz*dz + e2); }
+    pe -= m[i] * s;
+  }
+  E = ke + pe; P = std::sqrt(px*px + py*py + pz*pz);
+}
+
+int precision_mode(const Config& c) {
+  MergerParams mp; mp.n = (size_t)c.i("n", 4000); mp.seed = (unsigned long long)c.i("seed", 12345); mp.mass_ratio = c.d("mass_ratio", 0.6); mp.rp = c.d("rp", 3.0); mp.d0 = c.d("d0", 14.0);
+  System s; s.eps = c.d("eps", 0.05); make_merger(s, mp); const long n = (long)s.n; const double dt = c.d("dt", 0.005), eps = s.eps; const long steps = c.i("steps", 12000), every = c.i("diag_every", 100);
+  const long b2 = (long)std::llround(mp.n / (1.0 + mp.mass_ratio)); omp_set_num_threads((int)c.i("threads", 24));
+  // B: double state, float forces.  C: float state and forces.
+  std::vector<double> bx(s.x.begin(), s.x.end()), by(s.y.begin(), s.y.end()), bz(s.z.begin(), s.z.end()), bvx(s.vx.begin(), s.vx.end()), bvy(s.vy.begin(), s.vy.end()), bvz(s.vz.begin(), s.vz.end()), m(s.m.begin(), s.m.end());
+  avec<float> cx(n), cy(n), cz(n), cvx(n), cvy(n), cvz(n), fm(n), fx(n), fy(n), fz(n);
+  for (long i = 0; i < n; ++i) { cx[i] = (float)s.x[i]; cy[i] = (float)s.y[i]; cz[i] = (float)s.z[i]; cvx[i] = (float)s.vx[i]; cvy[i] = (float)s.vy[i]; cvz[i] = (float)s.vz[i]; fm[i] = (float)s.m[i]; }
+  avec<double> bax(n), bay(n), baz(n), cax(n), cay(n), caz(n);
+  const float e2f = (float)(eps * eps);
+  auto force_B = [&] { for (long i = 0; i < n; ++i) { fx[i] = (float)bx[i]; fy[i] = (float)by[i]; fz[i] = (float)bz[i]; } k_soa_float(fx, fy, fz, fm, n, e2f, bax.data(), bay.data(), baz.data()); };
+  auto force_C = [&] { k_soa_float(cx, cy, cz, fm, n, e2f, cax.data(), cay.data(), caz.data()); };
+  accel_omp(s); force_B(); force_C();
+  std::ofstream csv(c.s("out", "output/exp/precision.csv")); csv << "time,dE_double,dE_mixed,dE_float,sep_double,sep_mixed,sep_float,pos_rms_diff_mixed_vs_double,pos_rms_diff_float_vs_double,P_double,P_mixed,P_float\n";
+  double E0[3] = {0, 0, 0}, P_ = 0, dummy = 0; std::vector<double> t3x(n), t3y(n), t3z(n), t3vx(n), t3vy(n), t3vz(n);
+  const double h = 0.5 * dt; double wall_d = 0, wall_b = 0, wall_c = 0;
+  for (long k = 0; k <= steps; ++k) {
+    if (k % every == 0) {
+      double Ed, Eb, Ec, Pd, Pb, Pc;
+      energy_p(s.x.data(), s.y.data(), s.z.data(), s.vx.data(), s.vy.data(), s.vz.data(), s.m.data(), n, eps, Ed, Pd, dummy);
+      energy_p(bx.data(), by.data(), bz.data(), bvx.data(), bvy.data(), bvz.data(), m.data(), n, eps, Eb, Pb, dummy);
+      for (long i = 0; i < n; ++i) { t3x[i] = cx[i]; t3y[i] = cy[i]; t3z[i] = cz[i]; t3vx[i] = cvx[i]; t3vy[i] = cvy[i]; t3vz[i] = cvz[i]; }
+      energy_p(t3x.data(), t3y.data(), t3z.data(), t3vx.data(), t3vy.data(), t3vz.data(), m.data(), n, eps, Ec, Pc, dummy);
+      if (k == 0) { E0[0] = Ed; E0[1] = Eb; E0[2] = Ec; }
+      auto sep = [&](const double* X, const double* Y, const double* Z) { return std::sqrt((X[0]-X[b2])*(X[0]-X[b2]) + (Y[0]-Y[b2])*(Y[0]-Y[b2]) + (Z[0]-Z[b2])*(Z[0]-Z[b2])); };
+      double dB = 0, dC = 0; for (long i = 0; i < n; ++i) { dB += (bx[i]-s.x[i])*(bx[i]-s.x[i]) + (by[i]-s.y[i])*(by[i]-s.y[i]) + (bz[i]-s.z[i])*(bz[i]-s.z[i]); dC += (t3x[i]-s.x[i])*(t3x[i]-s.x[i]) + (t3y[i]-s.y[i])*(t3y[i]-s.y[i]) + (t3z[i]-s.z[i])*(t3z[i]-s.z[i]); }
+      char buf[400]; std::snprintf(buf, sizeof buf, "%.4f,%.4e,%.4e,%.4e,%.4f,%.4f,%.4f,%.4e,%.4e,%.3e,%.3e,%.3e\n", k * dt, (Ed-E0[0])/std::fabs(E0[0]), (Eb-E0[1])/std::fabs(E0[1]), (Ec-E0[2])/std::fabs(E0[2]),
+                    sep(s.x.data(), s.y.data(), s.z.data()), sep(bx.data(), by.data(), bz.data()), sep(t3x.data(), t3y.data(), t3z.data()), std::sqrt(dB / n), std::sqrt(dC / n), Pd, Pb, Pc);
+      csv << buf; (void)P_;
+    }
+    if (k == steps) break;
+    auto a0 = Clock::now();  // A: double
+    for (long i = 0; i < n; ++i) { s.vx[i] += h*s.ax[i]; s.vy[i] += h*s.ay[i]; s.vz[i] += h*s.az[i]; s.x[i] += dt*s.vx[i]; s.y[i] += dt*s.vy[i]; s.z[i] += dt*s.vz[i]; }
+    accel_omp(s); for (long i = 0; i < n; ++i) { s.vx[i] += h*s.ax[i]; s.vy[i] += h*s.ay[i]; s.vz[i] += h*s.az[i]; }
+    auto a1 = Clock::now(); wall_d += secs(a0, a1);
+    for (long i = 0; i < n; ++i) { bvx[i] += h*bax[i]; bvy[i] += h*bay[i]; bvz[i] += h*baz[i]; bx[i] += dt*bvx[i]; by[i] += dt*bvy[i]; bz[i] += dt*bvz[i]; }  // B: mixed
+    force_B(); for (long i = 0; i < n; ++i) { bvx[i] += h*bax[i]; bvy[i] += h*bay[i]; bvz[i] += h*baz[i]; }
+    auto a2 = Clock::now(); wall_b += secs(a1, a2);
+    const float hf = (float)h, dtf = (float)dt;  // C: all float
+    for (long i = 0; i < n; ++i) { cvx[i] += hf*(float)cax[i]; cvy[i] += hf*(float)cay[i]; cvz[i] += hf*(float)caz[i]; cx[i] += dtf*cvx[i]; cy[i] += dtf*cvy[i]; cz[i] += dtf*cvz[i]; }
+    force_C(); for (long i = 0; i < n; ++i) { cvx[i] += hf*(float)cax[i]; cvy[i] += hf*(float)cay[i]; cvz[i] += hf*(float)caz[i]; }
+    wall_c += secs(a2, Clock::now());
+  }
+  std::printf("precision study done: N=%ld steps=%ld; integrate wall (24 thr, includes force): double %.1f s, mixed %.1f s, float %.1f s\n", n, steps, wall_d, wall_b, wall_c);
+  return 0;
+}

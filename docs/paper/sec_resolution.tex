@@ -1,18 +1,18 @@
 \subsection{Resolution study}\label{sec:res}
-To see which features of the encounter survive an increase in resolution we ran the pro--pro, $q=1$, $r_p=4$ configuration (same seed, so the realisations differ with $N$) at $N=4000$, $8000$, $16\,000$, $32\,000$ and $64\,000$ (Table~\ref{tab:res}, Fig.~\ref{fig:res}). The pericentre distance ($3.35$--$3.55$), the time of pericentre and the merger by $T=100$ (final separation $0.08$--$0.18$) are the same at all resolutions. The disk extent $r_{90}$ is $27$--$35$ for both galaxies at all $N$ and the unbound fraction is $5.5$--$8.6\%$, without a clear trend with $N$: the variation between sizes ($\pm3$ in $r_{90}$) is comparable to the variation between realisations at fixed $N=8000$ ($\pm2$--$3$, Table~\ref{tab:sweep}). So the gross features (orbit, merger, tail extent to within the scatter) are resolved already at $N=4000$, while a finer quantity such as the unbound fraction would need ensembles at each $N$ to detect any trend. Each size is a single realisation.
+To see which features of the encounter survive an increase in resolution we ran the pro--pro, $q=1$, $r_p=4$ configuration at $N=4000$, $8000$, $16\,000$, $32\,000$ and $64\,000$, each with three random realisations (seeds $12345$, $2$, $3$; the $N=8000$ runs are those of Table~\ref{tab:sweep}) (Table~\ref{tab:res}, Fig.~\ref{fig:res}). The measured pericentre distance ($3.4$--$3.5$, s.d.\ $\le0.3$), the disk extent $r_{90}$ ($28$--$31$ for both galaxies) and the unbound fraction ($5.5$--$7.7\%$) show no trend with $N$ and agree within the realisation scatter at all sizes, so the gross features of the encounter are already resolved at $N=4000$. Merging by $T=100$ is not resolution-independent: the final separation is $0.2$--$0.7$ (merged in $3/3$ runs) at $N\le16\,000$ but $1.7\pm1.6$ ($1/3$) at $32\,000$ and $1.1\pm1.8$ ($2/3$) at $64\,000$, i.e.\ the runs sit close to the merger threshold of $1.5$ and the time of final coalescence varies between realisations and possibly with $N$ (dynamical friction and relaxation both change with $N$), which three realisations cannot separate. A finer quantity such as a trend of the unbound fraction would need many more realisations per $N$.
 \begin{table}[!ht]
 \centering\small
-\begin{tabular}{rccccc}
+\begin{tabular}{rcccccc}
 \toprule
-$N$ & $r_p$ (meas.) & final sep. & unbound & $r_{90}$ gal.~1 & $r_{90}$ gal.~2 \\
+$N$ & runs & $r_p$ (meas.) & merged & unbound & $r_{90}$ gal.~1 & $r_{90}$ gal.~2 \\
 \midrule
 \input{tab_resolution.tex}\\
 \bottomrule
 \end{tabular}
-\caption{Resolution study of the pro--pro, $q=1$ encounter at $T=100$ (one realisation per $N$).}\label{tab:res}
+\caption{Resolution study of the pro--pro, $q=1$ encounter at $T=100$ (mean $\pm$ s.d.\ over three realisations; ``merged'': final separation $<1.5$).}\label{tab:res}
 \end{table}
 \begin{figure}[!ht]
 \centering
 \includegraphics[width=0.95\textwidth]{figures/resolution.pdf}
-\caption{Resolution study: (a) unbound baryon fraction and (b) disk extent $r_{90}$ against $N$; (c) separation of the central masses against time.}\label{fig:res}
+\caption{Resolution study: (a) unbound baryon fraction and (b) disk extent $r_{90}$ against $N$ (mean $\pm$ s.d.); (c) separation of the central masses against time (thick: seed $12345$, thin: the other two).}\label{fig:res}
 \end{figure}

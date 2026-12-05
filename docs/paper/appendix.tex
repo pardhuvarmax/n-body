@@ -76,7 +76,7 @@ equivalently the relaxation time $t_{\rm relax}\simeq\frac{N}{8\ln\Lambda}t_{\rm
 \subsection{Per-core single-thread speed}\label{app:percore}
 \input{tab_percore.tex}
 \subsection{Kepler convergence}
-\begin{table}[!ht]
+\begin{table}[H]
 \centering\small
 \begin{tabular}{rccc}
 \toprule
@@ -101,6 +101,7 @@ scripts/exp_physics.sh all          # drift, relaxation, dyn. friction, sweep
 .venv/bin/python scripts/exp_analyze.py
 .venv/bin/python scripts/exp_figures.py
 .venv/bin/python scripts/report_figures.py     # snapshot figure and legacy tables
+colab run --gpu T4 --timeout 900 gpu/colab_bench.py   # Colab GPU
 build/nbody run --config configs/halo_n20000.cfg           # production merger
 pvbatch visualization/render.py presentation \
   data/merger_n20000/series.pvd output/render_presentation

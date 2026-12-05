@@ -32,6 +32,7 @@ struct System {
   double theta = 0.5;     // Barnes-Hut opening angle
   bool quad = false;      // Barnes-Hut: add cell quadrupole moments to the monopole
   bool par_build = false; // Barnes-Hut: build the tree in parallel (independent subtrees below depth build_depth)
+  bool walk_order = true;  // Barnes-Hut: evaluate targets in tree (depth-first) order for cache locality
   int build_depth = 3;    // top-level skeleton depth for the parallel build (8^depth cells)
   void resize(size_t N);
 };
@@ -47,7 +48,7 @@ enum class Method { Seq, Omp, BH };  // direct serial, direct OpenMP, Barnes-Hut
 void accel(System& s, Method m);
 void accel_bh(System& s);
 // Wall-clock breakdown of the most recent accel_bh call (seconds).
-struct BHTimes { double bbox = 0, insert = 0, moments = 0, traverse = 0; };
+struct BHTimes { double bbox = 0, insert = 0, moments = 0, traverse = 0, order = 0; };
 extern BHTimes bh_times;
 // Force kernels (identical arithmetic; one serial, one OpenMP over i).
 void accel_seq(System& s);
@@ -67,6 +68,7 @@ struct MergerParams {
   double rd = 1.0, rmax = 4.0, zd = 0.05, sigma_frac = 0.2;
   double rp = 3.0, d0 = 14.0;  // parabolic orbit: pericentre, start separation
   double incl1 = 30, incl2 = -60, omega1 = 0, omega2 = 45;  // degrees
+  int halo_model = 0;     // halo velocities: 0 = Gaussian from the Jeans equation; 1 = Eddington inversion in the total (spherically averaged) potential
   bool isolated = false;  // only galaxy 1, at rest
   unsigned long long seed = 12345;
 };
@@ -90,6 +92,7 @@ void write_pvd(const std::vector<std::pair<double, std::string>>& frames, const 
 
 struct Config;
 int kernels_mode(const Config& c);
+int precision_mode(const Config& c);
 
 struct Config {
   std::map<std::string, std::string> kv;

@@ -172,13 +172,22 @@ if "sweep" in what:
     fg.tight_layout(pad=.3); fg.savefig(F / "sweep_final.png", dpi=250); plt.close(fg)
 
 if "resolution" in what:
-    rs = sorted([(n, v) for (a, s, n), v in runs.items() if a == "spin_pp" and s == 12345], key=lambda x: x[0])
-    rows = ["n,r_peri,sep_end,unbound_frac,r90_gal1,r90_gal2"] + [f"{n},{v['r_peri']:.2f},{v['sep_end']:.2f},{v['unb']:.4f},{v['r90_1']:.2f},{v['r90_2']:.2f}" for n, v in rs]
+    byn = {}
+    for (a_, s, n), v in runs.items():
+        if a_ == "spin_pp": byn.setdefault(n, []).append(v)
+    rows = ["n,seeds,r_peri_mean,r_peri_sd,sep_end_mean,sep_end_sd,merged_runs,unbound_mean,unbound_sd,r90_gal1_mean,r90_gal1_sd,r90_gal2_mean,r90_gal2_sd"]; tex = []
+    pm = lambda m, sd, f: f"{m:{f}}" + (f"$\\pm${sd:{f}}" if not np.isnan(sd) else "")
+    for n in sorted(byn):
+        rs = byn[n]; st = {k: ms_([r[k] for r in rs]) for k in KEYS}; mg = int(sum(r["merged"] for r in rs))
+        rows.append(f"{n},{len(rs)},{st['r_peri'][0]:.2f},{st['r_peri'][1]:.2f},{st['sep_end'][0]:.2f},{st['sep_end'][1]:.2f},{mg},{st['unb'][0]:.4f},{st['unb'][1]:.4f},{st['r90_1'][0]:.2f},{st['r90_1'][1]:.2f},{st['r90_2'][0]:.2f},{st['r90_2'][1]:.2f}")
+        tex.append(f"{n} & {len(rs)} & {pm(st['r_peri'][0], st['r_peri'][1], '.1f')} & {mg}/{len(rs)} & {pm(100 * st['unb'][0], 100 * st['unb'][1], '.1f')}\\% & {pm(st['r90_1'][0], st['r90_1'][1], '.1f')} & {pm(st['r90_2'][0], st['r90_2'][1], '.1f')} ")
     (O / "resolution.csv").write_text("\n".join(rows) + "\n"); print("\n".join(rows))
-    (root / "docs/paper/tab_resolution.tex").write_text(" \\\\\n".join(f"{n} & {v['r_peri']:.1f} & {v['sep_end']:.1f} & {100 * v['unb']:.1f}\\% & {v['r90_1']:.1f} & {v['r90_2']:.1f} " for n, v in rs) + "\n")
-    fg, ax = plt.subplots(1, 3, figsize=(7.2, 2.3)); ns_ = [n for n, _ in rs]
-    ax[0].semilogx(ns_, [100 * v["unb"] for _, v in rs], "o-", ms=3); ax[0].set(xlabel="$N$", ylabel="unbound baryons (%)", title="(a) unbound fraction")
-    ax[1].semilogx(ns_, [v["r90_1"] for _, v in rs], "o-", ms=3, label="galaxy 1"); ax[1].semilogx(ns_, [v["r90_2"] for _, v in rs], "s-", ms=3, label="galaxy 2"); ax[1].set(xlabel="$N$", ylabel="$r_{90}$", title="(b) disk extent"); ax[1].legend(fontsize=6)
-    for n, v in rs: ax[2].plot(v["t"], v["sep"], lw=1, label=f"$N$={n}")
+    (root / "docs/paper/tab_resolution.tex").write_text(" \\\\\n".join(tex) + "\n")
+    fg, ax = plt.subplots(1, 3, figsize=(7.2, 2.3)); ns_ = sorted(byn)
+    sdv = lambda k, i: [ms_([r[i] for r in byn[n]])[1] if len(byn[n]) > 1 else 0 for n in ns_]; mnv = lambda i: [ms_([r[i] for r in byn[n]])[0] for n in ns_]
+    ax[0].errorbar(ns_, [100 * x for x in mnv("unb")], yerr=[100 * x for x in sdv(0, "unb")], fmt="o-", ms=3, capsize=2, lw=.9); ax[0].set(xscale="log", xlabel="$N$", ylabel="unbound baryons (%)", title="(a) unbound fraction")
+    ax[1].errorbar(ns_, mnv("r90_1"), yerr=sdv(0, "r90_1"), fmt="o-", ms=3, capsize=2, lw=.9, label="galaxy 1"); ax[1].errorbar(ns_, mnv("r90_2"), yerr=sdv(0, "r90_2"), fmt="s-", ms=3, capsize=2, lw=.9, label="galaxy 2"); ax[1].set(xscale="log", xlabel="$N$", ylabel="$r_{90}$", title="(b) disk extent (mean $\\pm$ s.d.)"); ax[1].legend(fontsize=6)
+    for k, n in enumerate(ns_):
+        for j, v in enumerate(byn[n]): ax[2].plot(v["t"], v["sep"], lw=1 if j == 0 else .5, alpha=1 if j == 0 else .4, color=f"C{k}", label=f"$N$={n}" if j == 0 else None)
     ax[2].set(xlabel="$t$", ylabel="bulge separation", yscale="log", title="(c) separation"); ax[2].legend(fontsize=5.5)
     fg.tight_layout(); fg.savefig(F / "resolution.pdf"); plt.close(fg)

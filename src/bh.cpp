@@ -173,10 +173,23 @@ void accel_bh(System& s) {
     t3 = omp_get_wtime();
   }
 
+  std::vector<int> ord;
+  if (s.walk_order) {  // depth-first (Z-order) list of the particles; any particle not held in a single-particle leaf is appended
+    ord.reserve(n); std::vector<char> seen(n, 0); std::vector<int> st; st.push_back(0);
+    while (!st.empty()) {
+      const Node& nd = nodes[st.back()]; st.pop_back();
+      if (nd.leaf) { if (nd.body >= 0 && !seen[nd.body]) { seen[nd.body] = 1; ord.push_back(nd.body); } continue; }
+      for (int k = 7; k >= 0; --k) if (nd.child[k] >= 0) st.push_back(nd.child[k]);
+    }
+    for (size_t i = 0; i < n; ++i) if (!seen[i]) ord.push_back((int)i);
+  }
+  const double t4 = omp_get_wtime();
   const double th2 = s.theta * s.theta, e2 = s.eps * s.eps, G = s.G;
   const Node* T = nodes.data();
+  const int* ORD = ord.empty() ? nullptr : ord.data();
 #pragma omp parallel for schedule(dynamic, 16)
-  for (long i = 0; i < (long)n; ++i) {
+  for (long ii = 0; ii < (long)n; ++ii) {
+    const long i = ORD ? ORD[ii] : ii;
     const double xi = s.x[i], yi = s.y[i], zi = s.z[i];
     double sx = 0, sy = 0, sz = 0;
     int stack[8 * MAXDEPTH + 8], sp = 0;
@@ -206,5 +219,5 @@ void accel_bh(System& s) {
     }
     s.ax[i] = G * sx; s.ay[i] = G * sy; s.az[i] = G * sz;
   }
-  bh_times = {t1 - t0, t2 - t1, t3 - t2, omp_get_wtime() - t3};
+  bh_times = {t1 - t0, t2 - t1, t3 - t2, omp_get_wtime() - t4, t4 - t3};
 }
