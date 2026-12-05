@@ -113,7 +113,7 @@ measured (`output/exp/`); power profile `performance` unless stated (`output/exp
   differ only in rounding: results are bit-reproducible per binary, not across builds.
 * **Reproduce**: `scripts/exp_perf.sh`, `exp_perf2.sh` (idle machine), `exp_rebound.sh`, `exp_block.sh`, `exp_physics.sh [mode] [seeds]`,
   `exp_analyze.py`, `exp_figures.py`, then `latexmk -pdf docs/report/nbody.tex`.
-* **Remaining caveats**: author, affiliation, ORCID, CRediT and Zenodo DOI are placeholders; no GPU (no verified driver, and system
+* **Remaining caveats**: author, affiliation, ORCID and CRediT are filled in; the Zenodo DOI is a placeholder until a release is made; no GPU (no verified driver, and system
   settings are not changed by this project); the galaxy (disk+halo) model is still not an exact equilibrium (only single-component
   spheres have exact DFs here); the resolution study is one realisation per N. References were verified against ADS/Crossref/publisher
   pages (titles/pages/years); details such as chapter numbers should still be checked by the author before submission.
