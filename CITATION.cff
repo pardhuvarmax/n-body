@@ -9,6 +9,11 @@ authors:
 repository-code: "https://github.com/pardhuvarmax/n-body"
 license: MIT
 version: 1.0.0
+doi: 10.5281/zenodo.24866500
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24866501
+    description: "Zenodo DOI of version v1.0.0 (doi 10.5281/zenodo.24866500 is the concept DOI for all versions)"
 date-released: "2026-12-05"
 keywords:
   - N-body simulation
