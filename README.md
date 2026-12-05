@@ -118,3 +118,7 @@ All numbers are measured (`output/exp/`); power profile `performance` unless sta
 
 ## License and citation
 MIT (see `LICENSE`) for the code, data and manuscript. Cite with `CITATION.cff` (GitHub's "Cite this repository"); each GitHub release is archived on Zenodo: [10.5281/zenodo.24866500](https://doi.org/10.5281/zenodo.24866500) (all versions; v1.0.0 is [10.5281/zenodo.24866501](https://doi.org/10.5281/zenodo.24866501)).
+
+**Cite as** (version v1.0.0):
+
+> Konduru, P. S. R. V. (2026). *n-body: direct and Barnes-Hut N-body solvers, with a study of accuracy and parallel scaling* (Version v1.0.0) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.24866501
