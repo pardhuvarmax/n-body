@@ -8,7 +8,7 @@ authors:
     orcid: "https://orcid.org/0009-0005-3251-9944"
 repository-code: "https://github.com/pardhuvarmax/n-body"
 license: MIT
-version: 1.0.1
+version: 1.0.2
 doi: 10.5281/zenodo.24866500
 date-released: "2026-12-05"
 keywords:
